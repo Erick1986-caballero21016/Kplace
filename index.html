@@ -3841,6 +3841,8 @@ function openUsersPanel(){
 function kpEstadoEs(st){
   const t=String(st||'').trim();
   if(!t||/^(success|ok|true|created|creado|creada|pending|pendiente|new|nuevo|ready|label_created)$/i.test(t)) return 'Guía creada';
+  if(/problemas?\s+en\s+gesti[oó]n|en\s+gesti[oó]n/i.test(t)) return 'Problemas en gestión';
+  if(/creado en sistema|registrad[oa] en sistema|^registrad[oa]$/i.test(t)) return 'Guía creada';
   if(/deliver(ed)?$|entregad/i.test(t)&&!/out|ruta|reparto/i.test(t)) return 'Entregado';
   if(/out[ _-]?for|en ruta|ruta de entrega|en reparto|last[ _-]?mile|on[ _-]?route/i.test(t)) return 'En ruta de entrega';
   if(/devuel|return/i.test(t)) return 'Devuelto';
@@ -6664,8 +6666,13 @@ async function boxfulRefreshAccessToken(force=false){
     // Otro dispositivo pudo haber renovado ya (el refreshToken rota): traemos primero lo de la nube.
     try{ if(typeof window.kpBoxfulSync==='function') await window.kpBoxfulSync(); }catch(e){}
     { const c2=boxfulCfg(); if(!force && c2.accessToken && Number(c2.accessTokenExpiresAt)-Date.now()>REFRESH_AHEAD) return c2; if(c2.refreshToken) c.refreshToken=c2.refreshToken; }
+    const lockId=await window.kpBoxfulLock();
+    if(!lockId){ /* otro dispositivo está renovando: esperamos su resultado en vez de pisarlo */
+      const prevExp=Number(boxfulCfg().accessTokenExpiresAt)||0;
+      for(let i=0;i<10;i++){ await new Promise(function(rs){setTimeout(rs,1500)}); try{ if(typeof window.kpBoxfulSync==='function') await window.kpBoxfulSync(); }catch(e){} const c4=boxfulCfg(); if(c4.accessToken&&Number(c4.accessTokenExpiresAt)>prevExp+60000) return c4; }
+    }
     const url=BOXFUL_API_BASE+'/auth/v2/refresh';
-    const r=await fetch(url,{
+    const r=await window.kpBxFetchRetry(url,{
       method:'POST',
       headers:{'Accept':'application/json','Content-Type':'application/json'},
       // Boxful exige refreshToken como string; nunca enviamos undefined/null.
@@ -6694,7 +6701,7 @@ async function boxfulRefreshAccessToken(force=false){
     saveBoxfulCfg(c);
     try{ if(typeof window.kpBoxfulSync==='function') window.kpBoxfulSync(); }catch(e){}
     return c;
-  })().finally(()=>{window.__boxfulRefreshPromise=null;});
+  })().finally(()=>{window.__boxfulRefreshPromise=null;try{window.kpBoxfulUnlock&&window.kpBoxfulUnlock();}catch(e){}});
   return window.__boxfulRefreshPromise;
 }
 async function boxfulEnsureFreshToken(){
@@ -6797,7 +6804,11 @@ function boxfulUpdateStatus(){
   const c=boxfulCfg(), dot=document.getElementById('boxfulApiDot'), tx=document.getElementById('boxfulApiStatusText');
   const vencido = c.accessTokenExpiresAt && Number(c.accessTokenExpiresAt)<=Date.now();
   if(dot) dot.classList.toggle('ok',!!c.accessToken && !vencido);
-  if(tx) tx.textContent = !c.accessToken ? '🔴 Boxful API sin conectar' : (vencido ? '🟠 Boxful: renovando automáticamente…' : '🟢 Boxful API conectada');
+  const bxErr=(window.__kpBxErr&&Date.now()-window.__kpBxErr.at<20*60*1000)?window.__kpBxErr:null;
+  if(tx) tx.textContent = !c.accessToken ? '🔴 Boxful API sin conectar' : (vencido ? (bxErr?'🔴 Boxful: no se pudo renovar':'🟠 Boxful: renovando automáticamente…') : '🟢 Boxful API conectada');
+  try{ if(tx&&tx.parentNode){ let rb=document.getElementById('kpBxRetry'); const need=!!c.accessToken&&(vencido||bxErr);
+    if(need&&!rb){ rb=document.createElement('div'); rb.id='kpBxRetry'; rb.style.cssText='margin-top:8px'; rb.innerHTML='<small id="kpBxErrTxt" style="display:block;opacity:.85;margin-bottom:6px"></small><button type="button" class="btn sm" onclick="kpBoxfulRetry()">🔄 Reintentar conexión</button>'; tx.parentNode.appendChild(rb); }
+    if(rb){ if(!need) rb.remove(); else { const et=rb.querySelector('#kpBxErrTxt'); if(et) et.textContent=bxErr?String(bxErr.msg).slice(0,220):''; } } } }catch(e){}
   const info=document.getElementById('boxfulApiAddressInfo');
   const pickup=BOXFUL_ADDRESSES_CACHE.find(a=>String(a.id)===String(c.recolectionAddressId));
   if(info){
@@ -12241,7 +12252,7 @@ loadBranches().then(()=>KP.Campos.cargar().then(()=>KP.ensureUserScope().then(()
      ════════════════════════════════════════════════════════════ -->
 <script id="kp-boxful-auto-refresh-v95">
 (function(){
-  async function tick(){ try{ await boxfulEnsureFreshToken(); }catch(e){} }
+  async function tick(){ var u=window.CURRENT_USER; if(!u||!(u.esAdmin||u.esEncargadoEnvios))return; try{ await boxfulEnsureFreshToken(); }catch(e){} }
   window.addEventListener('load',()=>{ tick(); setInterval(tick,5*60*1000); });
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tick(); });
   window.addEventListener('online',tick);
@@ -14897,7 +14908,7 @@ window.kpSetTarifa=function(id,v){
   let n=Number(v);
   if(v==='otro'){n=Number(prompt('¿Cuánto cobrarás por este envío? (L.)'));}
   if(!(n>0)){toast('Escribe un monto válido');return;}
-  db.collection('orders').doc(id).update({tarifaRepartidor:n,repartidorNombre:(window.CURRENT_USER||{}).nombre||''}).then(()=>toast('Tarifa guardada: L. '+n));
+  db.collection('orders').doc(id).update(Object.assign({tarifaRepartidor:n},(window.CURRENT_USER&&CURRENT_USER.esRepartidor)?{repartidorNombre:CURRENT_USER.nombre||''}:{})).then(()=>toast('Tarifa guardada: L. '+n));
 };
 const me=window.marcarEntrega;
 window.marcarEntrega=function(id,ent){
@@ -28510,6 +28521,9 @@ var pR=render;render=function(){var r=pR.apply(this,arguments);setTimeout(drawMe
 .kpd-mb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .kpd-mb button{font:inherit;font-size:13px;font-weight:700;color:#e6ebff;background:#1a2540;border:1px solid #33416a;border-radius:12px;padding:11px 8px;cursor:pointer}
 .kpd-mb button.red{background:#33191f;border-color:#7a3340;color:#ffb4bd}
+.kpd-pay{margin-top:8px;font-size:13px;font-weight:700;border-radius:12px;padding:9px 11px;background:#3a2c18;border:1px solid #8a6a2f;color:#ffe2b0}
+.kpd-pay.ok{background:#12301f;border-color:#2f5a3c;color:#8df0b6}
+.kpd-mt{display:block;font-size:12px;color:#9aa6c8;margin-bottom:2px}
 body.kp-hide-role,.kp-hide-role{display:none!important}
 </style>
 <script id="kp-router-v1">
@@ -28681,6 +28695,10 @@ window.kpDriverEntregar=function(id){var o=find(id);if(!o)return;var r=ready(o);
  if(!r.ok){var f=[];if(!r.pay)f.push('cómo pagó el cliente');if(!r.tar)f.push('tu tarifa');toastS('Falta elegir: '+f.join(' y '));return}
  if(o.pagoRepOk!==true){o.pagoRepOk=true;try{window.db.collection('orders').doc(String(id)).update({pagoRepOk:true})}catch(e){}}
  try{window.marcarEntrega(id,true)}catch(e){toastS('No se pudo marcar entregado')}};
+function pagoTxt(o){var ok=o.estadoPago==='pagado',est=ok?'pagado':'pendiente';
+ function parte(m,mt,bk){return money(mt)+' '+(m||'')+(bk?' ('+bk+')':'')}
+ if(o.metodoPago==='mitad')return 'Pago dividido: '+parte(o.metodoPagoMitad1,o.montoMitad1,o.bancoMitad1)+' + '+parte(o.metodoPagoMitad2,o.montoMitad2,o.bancoMitad2)+' · '+est;
+ return (o.metodoPago?(String(o.metodoPago).charAt(0).toUpperCase()+String(o.metodoPago).slice(1)):'Sin método')+' · '+est+(o.banco?' · '+o.banco:'')}
 window.kpDriverCard=function(o){var id=String(o.id).replace(/'/g,"\\'"),num='';try{num=kpNumeroOrden(o)}catch(e){}
  var cobrar=0;try{cobrar=montoEfectivoACobrar(o)}catch(e){}
  var done=o.entregado===true,tom=o.entregado===false,r=ready(o),mitad=o.metodoPago==='mitad',tar=Number(o.tarifaRepartidor)||0;
@@ -28699,18 +28717,57 @@ window.kpDriverCard=function(o){var id=String(o.id).replace(/'/g,"\\'"),num='';t
  var step2='<div class="kpd-step"><b><span>2</span>Tu tarifa por este envío <small style="font-weight:400;color:#8793b6">(se te paga a ti)</small></b><div class="kpd-opts">'+tf(80)+tf(90)+tf(100)+otro+'</div></div>';
  var falta=[];if(!r.pay)falta.push('cómo pagó el cliente');if(!r.tar)falta.push('tu tarifa');
  var go=done?'':'<button type="button" class="kpd-go'+(r.ok?'':' dis')+'" onclick="kpDriverEntregar(\''+id+'\')">✅ Marcar entregado</button>'+(r.ok?'':'<div class="kpd-need">Falta: '+falta.join(' y ')+'</div>');
- var more='<details class="kpd-more"'+(window.__kpDrvOpen[o.id]?' open':'')+' ontoggle="kpDrvToggle(\''+id+'\',this.open)"><summary>Más opciones ▾</summary><div class="kpd-mb">'
+ var more='<div class="kpd-more"><b class="kpd-mt">Otras acciones</b><div class="kpd-mb">'
   +(done?'':'<button type="button" onclick="marcarEntrega(\''+id+'\',false)">🔁 Dejar para mañana</button><button type="button" class="red" onclick="kpSolicitarDevolucion(\''+id+'\')">↩ Devolución / no aceptó</button>')
   +(mitad?'':'<button type="button" onclick="gestionarComprobantes(\''+id+'\',\'comprobantes\',\'Comprobante de pago\')">📎 Comprobantes ('+((o.comprobantes||[]).length)+')</button>')
-  +'<button type="button" onclick="kpEnviarOrdenWhatsApp(\''+id+'\')">📲 Enviar a WhatsApp</button></div></details>';
+  +'<button type="button" onclick="kpEnviarOrdenWhatsApp(\''+id+'\')">📲 Enviar a WhatsApp</button></div></div>';
  return '<div class="kpd"><div class="kpd-top"><span class="kpd-num">ORDEN #'+esc(num)+'</span>'+st+'</div>'
   +'<div class="kpd-main"><div class="kpd-name">'+esc(o.cliente||'')+'</div><div class="kpd-cob'+(cobrar>0?' must':'')+'">'+(cobrar>0?'Cobrar<b>'+money(cobrar)+'</b>':'<b>Pagado ✓</b>')+'</div></div>'
   +'<div class="kpd-pills">'+pills+'</div>'
   +(dir?'<div class="kpd-addr">📍 '+esc(dir)+' · <a href="'+maps+'" target="_blank" rel="noopener" style="color:#a9c0ff">Cómo llegar</a></div>':'')
-  +prods+(o.notas?'<div class="kpd-note">📝 '+esc(o.notas)+'</div>':'')
+  +prods+'<div class="kpd-pay'+(o.estadoPago==='pagado'?' ok':'')+'">💳 '+esc(pagoTxt(o))+'</div>'+(o.notas?'<div class="kpd-note">📝 '+esc(o.notas)+'</div>':'')
   +(done?'':step1+comp+step2)+go+more+'</div>'};
+var pOA2=window.orderActions;
+if(typeof pOA2==='function')window.orderActions=function(o){var u=me();if(u&&u.esRepartidor&&o&&o.enviadoRepartidor)return '';return pOA2.apply(this,arguments)};
+function askTarifa(o){return new Promise(function(res){var bg=document.createElement('div');bg.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100200;background:rgba(3,6,14,.72);display:flex;align-items:flex-end;justify-content:center';
+ bg.innerHTML='<div style="background:#131a2b;color:#f1f4ff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 18px 26px"><h3 style="margin:0 0 4px;font-size:18px">¿Cuánto se le paga al repartidor?</h3><p style="margin:0 0 14px;font-size:13px;color:#9aa6c8">Esta orden la tiene <b>'+esc(o.repartidorNombre||'el repartidor')+'</b>. Con la tarifa, la entrega cuenta en su liquidación.</p><div class="kpd-opts" id="kpAT"></div><button id="kpATs" class="kpd-opt" style="margin-top:14px;width:100%">Marcar entregado sin tarifa</button><button id="kpATc" class="kpd-opt" style="margin-top:8px;width:100%">Cancelar</button></div>';
+ document.body.appendChild(bg);var box=bg.querySelector('#kpAT');
+ [80,90,100].forEach(function(v){var b=document.createElement('button');b.className='kpd-opt';b.textContent='L. '+v;b.onclick=function(){bg.remove();res(v)};box.appendChild(b)});
+ var ot=document.createElement('button');ot.className='kpd-opt';ot.textContent='Otro monto';ot.onclick=function(){var n=Number(prompt('¿Cuánto cobra por este envío? (L.)'));if(n>0){bg.remove();res(n)}};box.appendChild(ot);
+ bg.querySelector('#kpATs').onclick=function(){bg.remove();res(0)};bg.querySelector('#kpATc').onclick=function(){bg.remove();res(null)}})}
+var pME=window.marcarEntrega;
+if(typeof pME==='function')marcarEntrega=window.marcarEntrega=function(id,ent){var u=me();
+ if(!(ent===true)||!u||u.esRepartidor)return pME.apply(this,arguments);
+ var o=find(id);if(!o||!o.enviadoRepartidor||Number(o.tarifaRepartidor)>0)return pME.apply(this,arguments);
+ var self=this,args=arguments;
+ return askTarifa(o).then(function(t2){if(t2===null)return;
+  var upd={entregadoMarcadoPor:u.nombre||'',entregadoPorRepartidor:o.repartidorNombre||''};if(t2>0){upd.tarifaRepartidor=t2;o.tarifaRepartidor=t2}
+  try{window.db.collection('orders').doc(String(id)).update(upd)}catch(e){}
+  return pME.apply(self,args)})};
 var pOC=window.orderCard;
 if(typeof pOC==='function')window.orderCard=function(o){var u=me();if(u&&u.esRepartidor&&o&&o.enviadoRepartidor&&typeof window.kpDriverCard==='function'){try{return window.kpDriverCard(o)}catch(e){console.error('kpDriverCard',e)}}return pOC.apply(this,arguments)};
+})();
+</script>
+<script id="kp-boxful-fix">
+(function(){
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+var LOCK_ID=null;
+/* Un solo dispositivo renueva el acceso de Boxful a la vez (el refreshToken rota: si dos lo usan, el segundo falla) */
+window.kpBoxfulLock=async function(){var db=window.db;if(!db||!db.runTransaction)return 'local';
+ var ref=db.collection('config').doc('boxfulRefreshLock'),mine=((window.CURRENT_USER&&(CURRENT_USER.usuario||CURRENT_USER.nombre))||'x')+'|'+Date.now()+'|'+Math.random().toString(36).slice(2,6);
+ try{var ok=await db.runTransaction(async function(tx){var s=await tx.get(ref),d=s.exists?(s.data()||{}):{};if(d.until&&d.until>Date.now())return false;tx.set(ref,{by:mine,until:Date.now()+30000});return true});
+  if(ok){LOCK_ID=mine;return mine}return false}catch(e){return 'local'}};
+window.kpBoxfulUnlock=async function(){if(!LOCK_ID||!window.db)return;try{await window.db.collection('config').doc('boxfulRefreshLock').set({until:0,by:''},{merge:true})}catch(e){}LOCK_ID=null};
+/* Reintenta si se cae la red o Boxful responde 5xx; nunca reintenta un 4xx */
+window.kpBxFetchRetry=async function(url,opts){var last;for(var i=0;i<3;i++){try{var r=await fetch(url,opts);if(r.status>=500&&i<2){await sleep(900*(i+1));continue}return r}catch(e){last=e;await sleep(900*(i+1))}}throw last||new Error('Sin respuesta de Boxful')};
+/* Recordar el último error real para mostrarlo en pantalla */
+try{var pRef=boxfulRefreshAccessToken;
+ boxfulRefreshAccessToken=async function(force){try{var r=await pRef.apply(this,arguments);window.__kpBxErr=null;try{boxfulUpdateStatus()}catch(e){}return r}
+  catch(e){window.__kpBxErr={msg:(e&&e.message)||'error',at:Date.now()};try{boxfulUpdateStatus()}catch(x){}throw e}};
+ window.boxfulRefreshAccessToken=boxfulRefreshAccessToken}catch(e){}
+window.kpBoxfulRetry=async function(){try{toast('Renovando conexión con Boxful…')}catch(e){}
+ try{await boxfulRefreshAccessToken(true);window.__kpBxErr=null;try{toast('✅ Boxful conectado')}catch(e){}}catch(e){try{toast('Boxful: '+(e&&e.message||e))}catch(x){}}
+ try{boxfulUpdateStatus()}catch(e){}};
 })();
 </script>
 </body>
