@@ -26007,7 +26007,7 @@ window.KPBloc={open,close,snapshot,announce,mikeTool,unread:()=>unread().length}
 </script>
 <script id="kp-finance-module">
 (()=>{'use strict';
-const groups={finanzas:['Resumen financiero','Ganancias reales','Costos de productos','Gastos operativos','Deudas y abonos','Bancos y conciliación','Pagos recurrentes','Flujo de efectivo','Metas y comisiones'],compras:['Proveedores','Compras','Recepción de mercadería','Reabastecimiento','Auditoría de inventario'],gestion:['Cotizaciones y apartados','CRM y clientes','Flujo operativo de entregas','Historial de actividad']};
+const groups={finanzas:['Resumen financiero','Ganancias reales','Costos de productos','Gastos operativos','Deudas y abonos','Bancos y conciliación','Pagos recurrentes','Flujo de efectivo','Metas y comisiones','Liquidación a vendedores'],compras:['Proveedores','Compras','Recepción de mercadería','Reabastecimiento','Auditoría de inventario'],gestion:['Cotizaciones y apartados','CRM y clientes','Flujo operativo de entregas','Historial de actividad']};
 const fields={
 'Costos de productos':[['productoId','Producto en inventario','product'],['costo','Costo unitario','number'],['fecha','Fecha de actualización','date']],
 'Gastos operativos':[['concepto','Concepto','text'],['monto','Monto','number'],['categoria','Categoría','text'],['sucursal','Sucursal','text'],['fecha','Fecha','date']],
@@ -26046,7 +26046,7 @@ const FH={
 'Cotizaciones y apartados|cliente':'A quién le haces la oferta.','Cotizaciones y apartados|producto':'Qué producto se cotiza.','Cotizaciones y apartados|cantidad':'Cuántas unidades.','Cotizaciones y apartados|monto':'Precio total ofrecido.','Cotizaciones y apartados|vence':'Hasta cuándo vale la oferta.','Cotizaciones y apartados|estado':'Cotización si solo es precio; apartado si el cliente separó el producto.',
 'Auditoría de inventario|producto':'Producto que contaste.','Auditoría de inventario|bodega':'Dónde lo contaste.','Auditoría de inventario|sistema':'Cuántas unidades dice el sistema que hay.','Auditoría de inventario|fisico':'Cuántas contaste a mano. Si no coincide, hay diferencia.','Auditoría de inventario|motivo':'Por qué crees que no coincide.',
 'CRM y clientes|cliente':'Nombre del cliente.','CRM y clientes|telefono':'Su número de contacto.','CRM y clientes|interes':'Qué producto o tipo de producto busca.','CRM y clientes|seguimiento':'Día en que debes escribirle de nuevo.','CRM y clientes|notas':'Lo que quieras recordar de este cliente.'};
-const HINT={'Resumen financiero':'Vista rápida: ventas entregadas, gastos, lo que te deben y lo que debes.','Ganancias reales':'Compara lo que vendiste contra lo que te costó. Necesita el costo de cada producto.','Costos de productos':'Anota cuánto te cuesta cada producto; con eso se calculan las ganancias.','Gastos operativos':'Registra gastos del negocio (envíos, alquiler, publicidad…).','Deudas y abonos':'Lo que te deben (cobrar) y lo que debes (pagar). Cada abono baja el saldo.','Bancos y conciliación':'Anota movimientos del banco y márcalos como conciliados cuando coincidan.','Pagos recurrentes':'Pagos que se repiten (alquiler, internet, sueldos) con su próxima fecha.','Flujo de efectivo':'Lo que vas a cobrar y pagar, ordenado por fecha.','Metas y comisiones':'Fija la meta de venta de cada vendedor y mira su comisión.','Proveedores':'Quién te surte y cómo contactarlo.','Compras':'Pedidos a proveedores; quedan pendientes hasta confirmar que llegaron.','Recepción de mercadería':'Confirma que la compra llegó: suma las unidades al inventario, una sola vez.','Reabastecimiento':'Productos con 5 unidades o menos, para saber qué pedir.','Auditoría de inventario':'Compara lo que dice el sistema con el conteo físico.','Cotizaciones y apartados':'Ofertas a clientes con fecha de validez.','CRM y clientes':'Seguimiento de clientes: interés y próximo contacto.','Flujo operativo de entregas':'Órdenes de hoy: pendientes, en ruta y entregadas por repartidor.','Historial de actividad':'Quién creó, editó o eliminó registros.'};
+const HINT={'Liquidación a vendedores':'Calcula cuánto se le paga a cada vendedor en una quincena: ventas entregadas, menos guías, cobros y cambios.','Resumen financiero':'Vista rápida: ventas entregadas, gastos, lo que te deben y lo que debes.','Ganancias reales':'Compara lo que vendiste contra lo que te costó. Necesita el costo de cada producto.','Costos de productos':'Anota cuánto te cuesta cada producto; con eso se calculan las ganancias.','Gastos operativos':'Registra gastos del negocio (envíos, alquiler, publicidad…).','Deudas y abonos':'Lo que te deben (cobrar) y lo que debes (pagar). Cada abono baja el saldo.','Bancos y conciliación':'Anota movimientos del banco y márcalos como conciliados cuando coincidan.','Pagos recurrentes':'Pagos que se repiten (alquiler, internet, sueldos) con su próxima fecha.','Flujo de efectivo':'Lo que vas a cobrar y pagar, ordenado por fecha.','Metas y comisiones':'Fija la meta de venta de cada vendedor y mira su comisión.','Proveedores':'Quién te surte y cómo contactarlo.','Compras':'Pedidos a proveedores; quedan pendientes hasta confirmar que llegaron.','Recepción de mercadería':'Confirma que la compra llegó: suma las unidades al inventario, una sola vez.','Reabastecimiento':'Productos con 5 unidades o menos, para saber qué pedir.','Auditoría de inventario':'Compara lo que dice el sistema con el conteo físico.','Cotizaciones y apartados':'Ofertas a clientes con fecha de validez.','CRM y clientes':'Seguimiento de clientes: interés y próximo contacto.','Flujo operativo de entregas':'Órdenes de hoy: pendientes, en ruta y entregadas por repartidor.','Historial de actividad':'Quién creó, editó o eliminó registros.'};
 let active='Resumen financiero',data=[],version=0,busy=false,companyAtOpen='',group='finanzas',filterText='',editingId='';
 const $=id=>document.getElementById(id);
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26056,8 +26056,8 @@ const fmt=v=>{const configured=window.KP?._camposConfig?.moneda;const country=wi
 const u=()=>window.CURRENT_USER;
 const admin=()=>!!u()?.esAdmin;
 const ACC={admin_general:null,
-admin_sucursal:['Resumen financiero','Proveedores','Compras','Deudas y abonos','Gastos operativos','Costos de productos','Reabastecimiento','Metas y comisiones','Flujo de efectivo','Auditoría de inventario'],
-contador:['Resumen financiero','Ganancias reales','Costos de productos','Gastos operativos','Deudas y abonos','Bancos y conciliación','Pagos recurrentes','Flujo de efectivo','Metas y comisiones'],
+admin_sucursal:['Resumen financiero','Proveedores','Compras','Deudas y abonos','Gastos operativos','Costos de productos','Reabastecimiento','Metas y comisiones','Liquidación a vendedores','Flujo de efectivo','Auditoría de inventario'],
+contador:['Resumen financiero','Ganancias reales','Costos de productos','Gastos operativos','Deudas y abonos','Bancos y conciliación','Pagos recurrentes','Flujo de efectivo','Metas y comisiones','Liquidación a vendedores'],
 compras:['Proveedores','Compras','Recepción de mercadería','Reabastecimiento','Auditoría de inventario'],
 vendedor:['Metas y comisiones','Cotizaciones y apartados','CRM y clientes'],
 envios:['Gastos operativos','Compras','Flujo operativo de entregas']};
@@ -26094,8 +26094,8 @@ function msg(text,bad=false){const e=$('kpf-status');if(e){e.textContent=text||'
 function open(g){try{window.kpCloseOverlays&&kpCloseOverlays('fin')}catch(e){}if(!finRole()){window.toast?.('Tu rol no tiene acceso a Finanzas y Compras.');return;}group=groups[g]&&groups[g].some(allowed)?g:Object.keys(groups).find(k=>groups[k].some(allowed));if(!group){window.toast?.('Tu rol no tiene secciones disponibles.');return;}active=groups[group].find(allowed);companyAtOpen=company();markup().classList.add('kpf-open');drawNavigation();load()}
 function close(){const e=$('kpf-overlay');if(e)e.classList.remove('kpf-open');version++;companyAtOpen='';}
 function drawNavigation(){const nav=$('kpf-groups');if(!nav)return;nav.innerHTML=Object.keys(groups).filter(k=>groups[k].some(allowed)).map(k=>`<button type="button" class="${k===group?'active':''}" data-group="${safe(k)}">${icon(k)}<span>${{finanzas:'Finanzas',compras:'Compras',gestion:'Gestión comercial'}[k]}</span></button>`).join('');nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{group=b.dataset.group;active=groups[group].find(allowed);editingId='';drawNavigation();load()});const tabs=$('kpf-tabs');tabs.innerHTML=groups[group].filter(allowed).map(v=>`<button type="button" class="${v===active?'active':''}" data-section="${safe(v)}">${safe(v)}</button>`).join('');tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{active=b.dataset.section;editingId='';drawNavigation();load()});$('kpf-title').textContent=active;const ey=document.querySelector('#kpf-panel .kpf-eyebrow');if(ey)ey.textContent='KPLACE · '+(RN[finRole()]||'').toUpperCase()+(wide()?'':' · SU SUCURSAL');}
-async function load(){const v=++version;data=[];draw();try{guard();msg('Cargando registros…');if(!fields[active]&&!['Recepción de mercadería','Historial de actividad','Ganancias reales','Flujo de efectivo','Resumen financiero','Reabastecimiento','Flujo operativo de entregas'].includes(active))throw Error('Sección desconocida');const sn=await Promise.all(resolveCollections(active).map(a=>col(a).limit(500).get()));if(v!==version)return;data=sn.map((s,i)=>({section:resolveCollections(active)[i],rows:s.docs.map(d=>({id:d.id,...d.data()}))}));msg(sn.some(x=>x.docs.length>=500)?'Vista limitada a 500 registros por categoría; los totales pueden estar incompletos.':'',sn.some(x=>x.docs.length>=500));draw()}catch(err){if(v!==version)return;msg(err.message||String(err),true);draw()}}
-function resolveCollections(name){if(name==='Flujo operativo de entregas')return [];if(name==='Resumen financiero')return ['Gastos operativos','Deudas y abonos','Pagos recurrentes','Compras'];if(name==='Flujo de efectivo')return ['Deudas y abonos','Pagos recurrentes'];if(name==='Ganancias reales')return ['Costos de productos','Gastos operativos'];if(name==='Reabastecimiento')return ['Compras'];if(name==='Recepción de mercadería')return ['Compras'];return [name]}
+async function load(){const v=++version;data=[];draw();try{guard();msg('Cargando registros…');if(!fields[active]&&!['Recepción de mercadería','Historial de actividad','Ganancias reales','Flujo de efectivo','Resumen financiero','Reabastecimiento','Flujo operativo de entregas','Liquidación a vendedores'].includes(active))throw Error('Sección desconocida');const sn=await Promise.all(resolveCollections(active).map(a=>col(a).limit(500).get()));if(v!==version)return;data=sn.map((s,i)=>({section:resolveCollections(active)[i],rows:s.docs.map(d=>({id:d.id,...d.data()}))}));msg(sn.some(x=>x.docs.length>=500)?'Vista limitada a 500 registros por categoría; los totales pueden estar incompletos.':'',sn.some(x=>x.docs.length>=500));draw()}catch(err){if(v!==version)return;msg(err.message||String(err),true);draw()}}
+function resolveCollections(name){if(name==='Liquidación a vendedores')return [];if(name==='Flujo operativo de entregas')return [];if(name==='Resumen financiero')return ['Gastos operativos','Deudas y abonos','Pagos recurrentes','Compras'];if(name==='Flujo de efectivo')return ['Deudas y abonos','Pagos recurrentes'];if(name==='Ganancias reales')return ['Costos de productos','Gastos operativos'];if(name==='Reabastecimiento')return ['Compras'];if(name==='Recepción de mercadería')return ['Compras'];return [name]}
 const records=(name=active)=>{let r=data.find(d=>d.section===name)?.rows||[];const fr=finRole();if(!wide())r=r.filter(inScope);if(fr==='envios'&&name==='Gastos operativos')r=r.filter(x=>/env[ií]o/i.test((x.categoria||'')+' '+(x.concepto||'')));if(fr==='vendedor'){if(name==='Metas y comisiones')r=r.filter(x=>norm(x.empleado)===norm(u()?.nombre));else r=r.filter(x=>x.createdBy===actor())}return r};
 const card=(label,value,sub='')=>`<div class="kpf-card"><small>${safe(label)}</small><strong>${safe(value)}</strong>${sub?`<span>${safe(sub)}</span>`:''}</div>`;
 const cards=(...a)=>`<div class="kpf-cards">${a.join('')}</div>`;
@@ -26103,6 +26103,7 @@ const alert=t=>`<p class="kpf-notice">${safe(t)}</p>`;
 function draw(){draw0();if(!canEdit()){const m=$('kpf-main');m&&m.querySelectorAll('[data-remove],[data-edit],[data-pay],[data-receive],[data-commission-pay]').forEach(b=>b.remove())}}
 function draw0(){const e=$('kpf-main');if(!e)return;if(!allowed(active)){close();return;}$('kpf-count').textContent=fields[active]?'Registros y operaciones': 'Resumen y análisis';$('kpf-title').textContent=active;{const h=$('kpf-hint');if(h)h.textContent=HINT[active]||''}
  if(active==='Resumen financiero')return renderOverview(e);
+ if(active==='Liquidación a vendedores')return window.kpLiqRender(e,canEdit());
  if(active==='Metas y comisiones')return renderGoals(e);
  if(active==='Ganancias reales')return renderProfit(e);
  if(active==='Flujo de efectivo')return renderFlow(e);
@@ -28946,103 +28947,115 @@ window.kpBoxfulRetry=async function(){try{toast('Renovando conexión con Boxful�
   try{render=window.render}catch(e){}
 })();
 </script>
-<style id="kpl-css">
-#kplFab{position:fixed;right:14px;bottom:84px;z-index:9000;background:#7c3aed;color:#fff;border:0;border-radius:999px;padding:11px 16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);display:none}
-#kplOv{position:fixed;inset:0;z-index:100300;background:#0e1424;color:#e9edff;overflow:auto;display:none;font:14px system-ui,sans-serif;padding:12px}
-#kplOv.on{display:block}#kplOv h2{margin:0 0 8px}#kplOv h3{margin:18px 0 6px;font-size:15px}
-#kplOv .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px}
-#kplOv label{display:flex;flex-direction:column;font-size:11px;color:#9aa6c8;gap:3px}
-#kplOv select,#kplOv input{background:#1a2238;color:#fff;border:1px solid #33406a;border-radius:8px;padding:7px;font-size:13px;max-width:130px}
-#kplOv button.b{background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-weight:600}#kplOv button.g{background:#232d4d}
-#kplOv .sc{overflow-x:auto}#kplOv table{border-collapse:collapse;min-width:100%;font-size:12.5px}
-#kplOv th,#kplOv td{border:1px solid #2a3558;padding:5px 7px;white-space:nowrap;text-align:left}#kplOv th{background:#1a2238;position:sticky;top:0}
-#kplOv td input{width:78px;padding:4px}#kplOv td.n{text-align:right}#kplOv tr.pend td{opacity:.55}
-#kplOv .tot{background:#17203a;border-radius:12px;padding:12px;margin-top:12px;line-height:1.9}#kplOv .tot b{float:right}#kplOv .big{font-size:18px;color:#7ee0a1}
+<style id="kliq-css">
+.kliq{font-size:14px;line-height:1.4}.kliq *{box-sizing:border-box}
+.kliq h4{margin:20px 0 8px;font-size:15px}.kliq .st{display:inline-block;background:#7c3aed;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px;margin-right:6px}
+.kliq .box{border:1px solid rgba(127,127,127,.35);background:rgba(127,127,127,.09);border-radius:14px;padding:12px;margin-bottom:10px}
+.kliq .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kliq label{display:block;font-size:12px;opacity:.8;margin-bottom:3px}
+.kliq input,.kliq select{width:100%;min-height:42px;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.5);background:rgba(127,127,127,.14);color:inherit;appearance:auto;-webkit-appearance:menulist}
+.kliq select option{color:#111;background:#fff}
+.kliq .btn2{min-height:42px;padding:8px 14px;border-radius:10px;border:0;background:#7c3aed;color:#fff;font-weight:700;font-size:14px;margin:3px 4px 3px 0}.kliq .btn2.q{background:rgba(127,127,127,.28);color:inherit}
+.kliq .o{border:1px solid rgba(127,127,127,.3);border-radius:12px;padding:10px;margin-bottom:8px}.kliq .o.p{opacity:.65}
+.kliq .top{display:flex;justify-content:space-between;gap:8px;font-weight:700}.kliq .sub{font-size:12px;opacity:.75;margin:2px 0 8px}
+.kliq .mes{margin:14px 0 6px;font-weight:700;text-transform:capitalize;border-bottom:2px solid #7c3aed;padding-bottom:3px;display:flex;justify-content:space-between}
+.kliq .neto{margin-top:6px;font-size:13px}.kliq .neto b{color:#16a34a}
+.kliq .sum{border:2px solid #7c3aed;border-radius:14px;padding:12px;line-height:2}.kliq .sum div{display:flex;justify-content:space-between}
+.kliq .sum .t{border-top:1px solid rgba(127,127,127,.5);margin-top:4px;padding-top:4px;font-weight:700}.kliq .sum .pay{font-size:20px;color:#16a34a;font-weight:800}
+.kliq .warn{background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.6);border-radius:12px;padding:10px;margin:10px 0}
+.kliq details summary{cursor:pointer;font-weight:700;padding:6px 0}
 </style>
 <script id="kpl-liquidacion">
 (function(){
-var CFG={comPct:10,fee:4.6,local:80,devLocal:40},ST={ym:'',q:1,v:'',ov:{},culpa:{},adj:[],saved:[]};
-function $(i){return document.getElementById(i)}function N(x){x=Number(x);return isFinite(x)?x:0}
+var CFG={pago:10,ce:4.6,link:4.6,pos:4.6,local:80,devLocal:40},ST={from:'',to:'',v:'',old:false,ov:{},culpa:{},adj:[],saved:[],loaded:false};
+function N(x){x=Number(x);return isFinite(x)?x:0}function R2(x){return Math.round(x*100)/100}
 function L(x){return 'L. '+N(x).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function R2(x){return Math.round(x*100)/100}
-function admin(){return !!(window.CURRENT_USER&&CURRENT_USER.esAdmin)}
+function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function fmtD(f){try{return new Date(f+'T12:00:00').toLocaleDateString('es-HN',{day:'numeric',month:'short',year:'numeric'})}catch(e){return f}}
+function mesTxt(f){try{return new Date(f+'T12:00:00').toLocaleDateString('es-HN',{month:'long',year:'numeric'})}catch(e){return f}}
 function num(o){try{return window.kpNumeroOrden?kpNumeroOrden(o):String(o.numeroOrden||o.id).slice(-6)}catch(e){return String(o.id).slice(-6)}}
-function entregada(o){return o.entregado===true||o.estadoEntrega==='entregada'||/^entregada$/i.test(o.estado||'')}
+function ent(o){return o.entregado===true||o.estadoEntrega==='entregada'||/^entregada$/i.test(o.estado||'')}
 function esCambio(o){return o.tipoOrden==='cambio'||o.tipoOrden==='devolucion'||o.tipoOrden==='remplazo'||o.kpTipoIncidencia==='cambio'}
 function esLocal(o){return o.tipoEntrega==='tegucigalpa'}
-function range(){var p=ST.ym.split('-'),y=+p[0],m=+p[1],last=new Date(y,m,0).getDate(),mm=('0'+m).slice(-2);
- return ST.q==1?[ST.ym+'-01',ST.ym+'-15']:[ST.ym+'-16',ST.ym+'-'+('0'+last).slice(-2)]}
 function vend(o){return String(o.vendedor||'').trim()}
-function paidIds(){var s={};ST.saved.forEach(function(l){(l.ordenIds||[]).forEach(function(i){s[i]=1})});return s}
-function cobroDef(o){var m=String(o.metodoPago||'').toLowerCase(),t=(String(o.plataforma||'')+' '+String(o.banco||'')).toLowerCase();
- if(m==='pos'||/link/.test(t+m))return 'link';if(!esLocal(o)&&m==='efectivo')return 'ce';return 'no'}
-function row(o){var id=String(o.id),ov=ST.ov[id]||{},loc=esLocal(o),tot=N(o.totalPedido||o.total),
- guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),
- cobro=ov.cobro||cobroDef(o),fee=cobro==='no'?0:R2(tot*CFG.fee/100);
- return{o:o,id:id,loc:loc,tot:tot,guia:guia,cobro:cobro,fee:fee,neto:R2(tot-guia-fee),ent:entregada(o)}}
-function calc(){var r=range(),pid=paidIds(),rows=[],cams=[];
- (window.ORDERS||[]).forEach(function(o){if(!o||pid[String(o.id)])return;if(ST.v&&vend(o)!==ST.v)return;
-  var f=String(o.fecha||'').slice(0,10);if(!f||f>r[1])return;if(o.tipoOrden==='frecuente'||o.tipoOrden==='recoleccion'||o.tipoOrden==='hazab_envio'||o.tipoOrden==='hazab_listo')return;
-  if(esCambio(o)){if(f>=r[0]){var orig=(window.ORDERS||[]).find(function(x){return String(x.id)===String(o.ordenOriginalId)});
-    var cv=ST.culpa[String(o.id)]||'cliente',loc=esLocal(o)||(orig&&esLocal(orig)),ov=ST.ov['c'+o.id]||{},
-    guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),
-    cargo=cv!=='vendedor'?0:(loc?CFG.local+(o.tipoOrden==='devolucion'||o.esDevolucion?CFG.devLocal:0):R2(guia*2));
-    cams.push({o:o,id:String(o.id),orig:orig,culpa:cv,loc:loc,guia:guia,cargo:cargo,v:vend(o)||(orig?vend(orig):'')})}return}
-  rows.push(row(o))});
- var ok=rows.filter(function(x){return x.ent}),pend=rows.filter(function(x){return!x.ent});
- var bruto=ok.reduce(function(a,x){return a+x.tot},0),guias=ok.reduce(function(a,x){return a+x.guia},0),fees=ok.reduce(function(a,x){return a+x.fee},0);
- var camT=cams.reduce(function(a,x){return a+x.cargo},0),adjT=0;
+function paid(){var s={};ST.saved.forEach(function(l){(l.ordenIds||[]).forEach(function(i){s[i]=1})});return s}
+function quin(which){var d=new Date(),y=d.getFullYear(),m=d.getMonth();if(which==='mes'){ST.from=iso(new Date(y,m,1));ST.to=iso(new Date(y,m+1,0))}
+ else if(which===1){ST.from=iso(new Date(y,m,1));ST.to=iso(new Date(y,m,15))}else if(which===2){ST.from=iso(new Date(y,m,16));ST.to=iso(new Date(y,m+1,0))}
+ else if(which==='ant'){var a=d.getDate()>15?[new Date(y,m,1),new Date(y,m,15)]:[new Date(y,m-1,16),new Date(y,m,0)];ST.from=iso(a[0]);ST.to=iso(a[1])}}
+/* Cobro de 4.6 %: se calcula por cada parte del pago */
+function feeFor(o,tot,loc){var parts=o.metodoPago==='mitad'?[{m:o.metodoPagoMitad1,a:N(o.montoMitad1)},{m:o.metodoPagoMitad2,a:N(o.montoMitad2)}]:[{m:o.metodoPago,a:tot}],fee=0,tx=[];
+ parts.forEach(function(p){var m=String(p.m||'').toLowerCase(),a=p.a,k=null,pc=0;
+  if(m==='efectivo'){if(!loc){k='Contra entrega Boxful';pc=CFG.ce}}else if(m==='pos'){k='POS';pc=CFG.pos}else if(/link/.test(m)){k='Link de pago';pc=CFG.link}
+  if(k&&a>0){var f=R2(a*pc/100);fee+=f;tx.push(k+' '+pc+'% de '+L(a))}else if(a>0&&m)tx.push((m==='efectivo'?'Efectivo local':m.charAt(0).toUpperCase()+m.slice(1))+' '+L(a)+' · sin cobro')});
+ return{fee:R2(fee),txt:tx.join(' + ')||'Sin método de pago'}}
+function pagoTxt(o){return o.metodoPago==='mitad'?'Pago dividido':String(o.metodoPago||'sin método')}
+function calc(){var pid=paid(),rows=[],cams=[],old=0;
+ (window.ORDERS||[]).forEach(function(o){if(!o||pid[String(o.id)])return;if(ST.v&&vend(o)!==ST.v&&!(esCambio(o)&&false))return;
+  var f=String(o.fecha||'').slice(0,10);if(!f||f>ST.to)return;if(['frecuente','recoleccion','hazab_envio','hazab_listo'].indexOf(o.tipoOrden)>=0)return;
+  if(esCambio(o)){if(f>=ST.from){var orig=(window.ORDERS||[]).find(function(x){return String(x.id)===String(o.ordenOriginalId)}),cv=ST.culpa[String(o.id)]||'cliente',loc=esLocal(o)||(orig&&esLocal(orig)),ov=ST.ov['c'+o.id]||{},
+     guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),
+     cargo=cv!=='vendedor'?0:(loc?CFG.local+((o.tipoOrden==='devolucion'||o.esDevolucion)?CFG.devLocal:0):R2(guia*2));
+     cams.push({o:o,id:String(o.id),orig:orig,culpa:cv,loc:loc,guia:guia,cargo:cargo})}return}
+  var d=ent(o);if(f<ST.from){if(!d)return;if(!ST.old){old++;return}}
+  var loc=esLocal(o),tot=N(o.totalPedido||o.total),ov=ST.ov[String(o.id)]||{},guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),ff=feeFor(o,tot,loc),fee=ov.fee!=null?N(ov.fee):ff.fee;
+  rows.push({o:o,id:String(o.id),f:f,loc:loc,tot:tot,guia:guia,fee:fee,txt:ff.txt,neto:R2(tot-guia-fee),ent:d})});
+ var ok=rows.filter(function(x){return x.ent}).sort(function(a,b){return a.f<b.f?-1:1}),pend=rows.filter(function(x){return!x.ent});
+ var S=function(a,k){return a.reduce(function(t,x){return t+x[k]},0)},bruto=S(ok,'tot'),guias=S(ok,'guia'),fees=S(ok,'fee'),camT=S(cams,'cargo'),adjT=0;
  ST.adj.forEach(function(a){var base=bruto-guias-fees-camT,v=a.tipo==='pct'?R2(base*N(a.val)/100):N(a.val);a.calc=a.sg*v;adjT+=a.calc});
- var rest=R2(bruto-guias-fees-camT+adjT),pago=R2(Math.max(0,rest)*CFG.comPct/100);
- return{r:r,ok:ok,pend:pend,cams:cams,bruto:bruto,guias:guias,fees:fees,camT:camT,adjT:adjT,rest:rest,pago:pago}}
-function opts(arr,sel){return arr.map(function(a){return '<option value="'+E(a[0])+'"'+(a[0]==sel?' selected':'')+'>'+E(a[1])+'</option>'}).join('')}
-function draw(){var h=$('kplBody');if(!h)return;var c=calc(),vs={};(window.ORDERS||[]).forEach(function(o){if(vend(o))vs[vend(o)]=1});
- var ms=[];for(var i=0;i<12;i++){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);var k=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);ms.push([k,k])}
- var s='<div class="bar"><label>Mes<select id="kplM">'+opts(ms,ST.ym)+'</select></label><label>Quincena<select id="kplQ">'+opts([[1,'1 al 15'],[2,'16 al fin de mes']],ST.q)+'</select></label>'
- +'<label>Vendedor<select id="kplV">'+opts([['','Todos']].concat(Object.keys(vs).sort().map(function(x){return[x,x]})),ST.v)+'</select></label>'
- +'<label>Comisión %<input id="kplC" type="number" step="0.1" value="'+CFG.comPct+'"></label><label>Cobro 4.6 %<input id="kplF" type="number" step="0.1" value="'+CFG.fee+'"></label>'
- +'<label>Envío Tegu L.<input id="kplL" type="number" value="'+CFG.local+'"></label><label>Devol. Tegu L.<input id="kplD" type="number" value="'+CFG.devLocal+'"></label></div>';
- s+='<h3>Órdenes entregadas ('+c.ok.length+') · '+c.r[0]+' a '+c.r[1]+' + pendientes anteriores</h3><div class="sc"><table><tr><th>Orden</th><th>Fecha</th><th>Vendedor</th><th>Destino</th><th>Cobro</th><th>Total</th><th>Guía/envío</th><th>4.6%</th><th>Neto</th></tr>';
- c.ok.forEach(function(x){s+='<tr><td>#'+E(num(x.o))+'</td><td>'+E(x.o.fecha)+'</td><td>'+E(vend(x.o))+'</td><td>'+(x.loc?'Tegucigalpa':'Nacional')+'</td><td><select data-c="'+x.id+'">'+opts([['ce','Contra entrega'],['link','Link de pago'],['no','Sin 4.6%']],x.cobro)+'</select></td><td class="n">'+L(x.tot)+'</td><td><input type="number" data-g="'+x.id+'" value="'+x.guia+'"></td><td class="n">'+L(x.fee)+'</td><td class="n">'+L(x.neto)+'</td></tr>'});
- s+=c.ok.length?'':'<tr><td colspan="9">Sin órdenes entregadas en este periodo.</td></tr>';s+='</table></div>';
- s+='<h3>⏳ No entregadas, pasan a la siguiente quincena ('+c.pend.length+')</h3><div class="sc"><table><tr><th>Orden</th><th>Fecha</th><th>Vendedor</th><th>Total</th><th>Estado</th></tr>'+c.pend.map(function(x){return '<tr class="pend"><td>#'+E(num(x.o))+'</td><td>'+E(x.o.fecha)+'</td><td>'+E(vend(x.o))+'</td><td class="n">'+L(x.tot)+'</td><td>'+E(x.o.estadoEntrega||'pendiente')+'</td></tr>'}).join('')+'</table></div>';
- s+='<h3>🔁 Cambios y devoluciones ('+c.cams.length+')</h3><div class="sc"><table><tr><th>Orden</th><th>Tipo</th><th>De la orden</th><th>Vendedor</th><th>Culpa</th><th>Guía</th><th>Se cobra</th></tr>'+c.cams.map(function(x){return '<tr><td>#'+E(num(x.o))+'</td><td>'+E(x.o.tipoOrden||'cambio')+'</td><td>'+E(x.orig?'#'+num(x.orig):(x.o.ordenOriginalNumero||'—'))+'</td><td>'+E(x.v)+'</td><td><select data-k="'+x.id+'">'+opts([['cliente','Cliente (no se cobra)'],['vendedor','Vendedor (se cobra)'],['empacador','Empacador (no se cobra)']],x.culpa)+'</select></td><td><input type="number" data-cg="'+x.id+'" value="'+x.guia+'"></td><td class="n">'+L(x.cargo)+'</td></tr>'}).join('')+(c.cams.length?'':'<tr><td colspan="7">Sin cambios en este periodo.</td></tr>')+'</table></div>';
- s+='<h3>➕➖ Ajustes manuales</h3><div class="sc"><table><tr><th>Concepto</th><th>Suma/Resta</th><th>Tipo</th><th>Valor</th><th>Efecto</th><th></th></tr>'+ST.adj.map(function(a,i){return '<tr><td><input data-an="'+i+'" value="'+E(a.nom)+'" style="width:130px"></td><td><select data-as="'+i+'">'+opts([[1,'Sumar'],[-1,'Restar']],a.sg)+'</select></td><td><select data-at="'+i+'">'+opts([['fijo','Monto L.'],['pct','Porcentaje %']],a.tipo)+'</select></td><td><input type="number" data-av="'+i+'" value="'+a.val+'"></td><td class="n">'+L(a.calc||0)+'</td><td><button class="b g" data-ad="'+i+'">✕</button></td></tr>'}).join('')+'</table></div><p><button class="b g" id="kplAdd">+ Agregar ajuste</button></p>';
- s+='<div class="tot">Ventas entregadas<b>'+L(c.bruto)+'</b><br>− Guías y envíos<b>'+L(c.guias)+'</b><br>− Cobro 4.6 %<b>'+L(c.fees)+'</b><br>− Cambios culpa del vendedor<b>'+L(c.camT)+'</b><br>± Ajustes<b>'+L(c.adjT)+'</b><br>= Queda de ventas<b>'+L(c.rest)+'</b><br>Pago al vendedor ('+CFG.comPct+' %)<b class="big">'+L(c.pago)+'</b></div>'
- +'<p><button class="b" id="kplSave">💾 Guardar liquidación</button> <button class="b g" id="kplCsv">⬇ Excel (CSV)</button> <button class="b g" id="kplPrint">🖨 Imprimir</button></p>'
- +'<h3>Liquidaciones guardadas</h3><div class="sc"><table><tr><th>Periodo</th><th>Vendedor</th><th>Órdenes</th><th>Queda</th><th>Pagado</th></tr>'+ST.saved.slice(-15).reverse().map(function(l){return '<tr><td>'+E(l.periodo)+'</td><td>'+E(l.vendedor||'Todos')+'</td><td>'+(l.ordenIds||[]).length+'</td><td class="n">'+L(l.queda)+'</td><td class="n">'+L(l.pago)+'</td></tr>'}).join('')+'</table></div>';
- h.innerHTML=s;wire(c)}
-function wire(c){var q=function(s){return Array.prototype.slice.call($('kplBody').querySelectorAll(s))};
- $('kplM').onchange=function(){ST.ym=this.value;draw()};$('kplQ').onchange=function(){ST.q=+this.value;draw()};$('kplV').onchange=function(){ST.v=this.value;draw()};
- [['kplC','comPct'],['kplF','fee'],['kplL','local'],['kplD','devLocal']].forEach(function(p){$(p[0]).onchange=function(){CFG[p[1]]=N(this.value);draw()}});
- q('[data-c]').forEach(function(e){e.onchange=function(){(ST.ov[e.dataset.c]=ST.ov[e.dataset.c]||{}).cobro=e.value;draw()}});
- q('[data-g]').forEach(function(e){e.onchange=function(){(ST.ov[e.dataset.g]=ST.ov[e.dataset.g]||{}).guia=N(e.value);draw()}});
- q('[data-k]').forEach(function(e){e.onchange=function(){ST.culpa[e.dataset.k]=e.value;draw()}});
- q('[data-cg]').forEach(function(e){e.onchange=function(){(ST.ov['c'+e.dataset.cg]=ST.ov['c'+e.dataset.cg]||{}).guia=N(e.value);draw()}});
- q('[data-an]').forEach(function(e){e.onchange=function(){ST.adj[e.dataset.an].nom=e.value}});
- q('[data-as]').forEach(function(e){e.onchange=function(){ST.adj[e.dataset.as].sg=+e.value;draw()}});
- q('[data-at]').forEach(function(e){e.onchange=function(){ST.adj[e.dataset.at].tipo=e.value;draw()}});
- q('[data-av]').forEach(function(e){e.onchange=function(){ST.adj[e.dataset.av].val=N(e.value);draw()}});
- q('[data-ad]').forEach(function(e){e.onclick=function(){ST.adj.splice(+e.dataset.ad,1);draw()}});
- $('kplAdd').onclick=function(){ST.adj.push({nom:'Ajuste',sg:-1,tipo:'fijo',val:0});draw()};
- $('kplCsv').onclick=function(){csv(c)};$('kplPrint').onclick=function(){window.print()};$('kplSave').onclick=function(){save(c)}}
-function csv(c){var a=[['LIQUIDACION',ST.ym+' '+(ST.q==1?'1-15':'16-fin'),ST.v||'Todos'],[],['Orden','Fecha','Vendedor','Destino','Cobro','Total','Guia/envio','4.6%','Neto']];
- c.ok.forEach(function(x){a.push([num(x.o),x.o.fecha,vend(x.o),x.loc?'Tegucigalpa':'Nacional',x.cobro,x.tot,x.guia,x.fee,x.neto])});
- a.push([],['CAMBIOS'],['Orden','Tipo','Original','Vendedor','Culpa','Guia','Se cobra']);c.cams.forEach(function(x){a.push([num(x.o),x.o.tipoOrden,x.orig?num(x.orig):'',x.v,x.culpa,x.guia,x.cargo])});
- a.push([],['NO ENTREGADAS (pasan a otra quincena)']);c.pend.forEach(function(x){a.push([num(x.o),x.o.fecha,vend(x.o),x.tot])});
- a.push([],['Ventas entregadas',c.bruto],['Guias y envios',-c.guias],['Cobro 4.6%',-c.fees],['Cambios culpa vendedor',-c.camT],['Ajustes',c.adjT],['Queda de ventas',c.rest],['Pago '+CFG.comPct+'%',c.pago]);
- var t='\ufeff'+a.map(function(r){return r.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
- var l=document.createElement('a');l.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));l.download='liquidacion_'+ST.ym+'_'+(ST.q==1?'1-15':'16-fin')+'.csv';l.click()}
+ var rest=R2(bruto-guias-fees-camT+adjT);return{ok:ok,pend:pend,cams:cams,old:old,bruto:bruto,guias:guias,fees:fees,camT:camT,adjT:adjT,rest:rest,pago:R2(Math.max(0,rest)*CFG.pago/100)}}
+function opts(a,sel){return a.map(function(x){return '<option value="'+E(x[0])+'"'+(String(x[0])===String(sel)?' selected':'')+'>'+E(x[1])+'</option>'}).join('')}
+var HOST=null,CAN=true;
+function render(e,can){if(e){HOST=e;CAN=can!==false}if(!HOST)return;
+ if(!ST.from)quin('ant');
+ if(!ST.loaded){ST.loaded=true;try{window.db.collection('liquidacionesVendedores').limit(500).get().then(function(sn){ST.saved=sn.docs.map(function(d){return d.data()});draw()}).catch(function(){})}catch(x){}}
+ draw()}
+function draw(){var h=HOST;if(!h||!h.isConnected)return;var c=calc(),vs={};(window.ORDERS||[]).forEach(function(o){if(vend(o))vs[vend(o)]=1});
+ var s='<div class="kliq"><h4><span class="st">1</span>¿Qué fechas y qué vendedor?</h4><div class="box"><div class="g2"><div><label>📅 Desde</label><input type="date" id="kplFrom" value="'+ST.from+'"></div><div><label>📅 Hasta</label><input type="date" id="kplTo" value="'+ST.to+'"></div></div>'
+ +'<div style="margin:8px 0"><button class="btn2 q" data-q="ant">Quincena anterior</button><button class="btn2 q" data-q="1">1 al 15 (este mes)</button><button class="btn2 q" data-q="2">16 al fin (este mes)</button><button class="btn2 q" data-q="mes">Mes completo</button></div>'
+ +'<label>Vendedor</label><select id="kplV">'+opts([['','Todos los vendedores']].concat(Object.keys(vs).sort().map(function(x){return[x,x]})),ST.v)+'</select>'
+ +'<details><summary>⚙ Porcentajes y tarifas</summary><div class="g2"><div><label>Pago al vendedor %</label><input type="number" step="0.1" data-cf="pago" value="'+CFG.pago+'"></div><div><label>Contra entrega Boxful %</label><input type="number" step="0.1" data-cf="ce" value="'+CFG.ce+'"></div><div><label>Link de pago %</label><input type="number" step="0.1" data-cf="link" value="'+CFG.link+'"></div><div><label>POS %</label><input type="number" step="0.1" data-cf="pos" value="'+CFG.pos+'"></div><div><label>Envío Tegucigalpa L.</label><input type="number" data-cf="local" value="'+CFG.local+'"></div><div><label>Devolución Tegucigalpa L.</label><input type="number" data-cf="devLocal" value="'+CFG.devLocal+'"></div></div></details></div>'
+ +'<div class="box" style="margin-top:0"><b>Liquidación del '+fmtD(ST.from)+' al '+fmtD(ST.to)+'</b> · '+(ST.v||'todos los vendedores')+'</div>';
+ if(c.old)s+='<div class="warn">⚠ Hay <b>'+c.old+' órdenes entregadas de fechas anteriores</b> que todavía no se han liquidado. <button class="btn2" id="kplOld">Incluirlas</button></div>';
+ if(ST.old)s+='<div class="warn">Incluyendo órdenes entregadas de antes del '+fmtD(ST.from)+'. <button class="btn2 q" id="kplOld">Quitarlas</button></div>';
+ s+='<h4><span class="st">2</span>Órdenes entregadas ('+c.ok.length+') — se pagan</h4><p class="sub">Puedes corregir la guía o el cobro de cualquier orden.</p>';
+ var cm='';c.ok.forEach(function(x){var m=x.f.slice(0,7);if(m!==cm){cm=m;var grp=c.ok.filter(function(y){return y.f.slice(0,7)===m});s+='<div class="mes"><span>'+mesTxt(x.f)+'</span><span>'+grp.length+' órdenes · '+L(grp.reduce(function(t,y){return t+y.tot},0))+'</span></div>'}
+  s+='<div class="o"><div class="top"><span>#'+E(num(x.o))+' · '+E(vend(x.o))+'</span><span>'+L(x.tot)+'</span></div><div class="sub">📅 '+fmtD(x.f)+' · '+(x.loc?'Tegucigalpa':'Nacional')+' · '+E(pagoTxt(x.o))+'</div>'
+  +'<div class="g2"><div><label>'+(x.loc?'Envío Tegucigalpa':'Guía Boxful')+' (−)</label><input type="number" data-g="'+x.id+'" value="'+x.guia+'"></div><div><label>Cobro (−)</label><input type="number" step="0.01" data-f="'+x.id+'" value="'+x.fee+'"></div></div>'
+  +'<div class="neto">'+E(x.txt)+'<br>Queda de esta orden: <b>'+L(x.neto)+'</b></div></div>'});
+ if(!c.ok.length)s+='<div class="box">No hay órdenes entregadas en estas fechas.</div>';
+ s+='<h4><span class="st">3</span>No entregadas ('+c.pend.length+') — NO se pagan, pasan a la siguiente quincena</h4>'+c.pend.map(function(x){return '<div class="o p"><div class="top"><span>#'+E(num(x.o))+' · '+E(vend(x.o))+'</span><span>'+L(x.tot)+'</span></div><div class="sub">📅 '+fmtD(x.f)+' · '+E((x.o.estadoEntrega||'pendiente').replace(/_/g,' '))+'</div></div>'}).join('');
+ s+='<h4><span class="st">4</span>Cambios y devoluciones ('+c.cams.length+')</h4><p class="sub">Si la culpa es del vendedor se cobran las guías (ida y vuelta). Si es del cliente o del empacador, no se cobra.</p>'+c.cams.map(function(x){return '<div class="o"><div class="top"><span>#'+E(num(x.o))+' · '+E(x.o.tipoOrden||'cambio')+'</span><span>'+(x.cargo?'− '+L(x.cargo):'No se cobra')+'</span></div><div class="sub">'+(x.orig?'De la orden #'+E(num(x.orig))+' · ':'')+fmtD(String(x.o.fecha||'').slice(0,10))+' · '+(x.loc?'Tegucigalpa':'Nacional')+'</div><div class="g2"><div><label>¿De quién fue la culpa?</label><select data-k="'+x.id+'">'+opts([['cliente','Del cliente'],['vendedor','Del vendedor'],['empacador','Del empacador']],x.culpa)+'</select></div><div><label>Guía (L.)</label><input type="number" data-cg="'+x.id+'" value="'+x.guia+'"></div></div></div>'}).join('')+(c.cams.length?'':'<div class="box">No hay cambios en estas fechas.</div>');
+ s+='<h4><span class="st">5</span>Sumar o restar algo más</h4>'+ST.adj.map(function(a,i){return '<div class="o"><label>Concepto</label><input data-an="'+i+'" value="'+E(a.nom)+'"><div class="g2" style="margin-top:6px"><div><label>Sumar o restar</label><select data-as="'+i+'">'+opts([[1,'➕ Sumar'],[-1,'➖ Restar']],a.sg)+'</select></div><div><label>Tipo</label><select data-at="'+i+'">'+opts([['fijo','Monto en L.'],['pct','Porcentaje %']],a.tipo)+'</select></div></div><div class="g2" style="margin-top:6px"><div><label>Valor</label><input type="number" step="0.01" data-av="'+i+'" value="'+a.val+'"></div><div><label>&nbsp;</label><button class="btn2 q" data-ad="'+i+'">Quitar ('+L(a.calc||0)+')</button></div></div></div>'}).join('')+'<button class="btn2 q" id="kplAdd">+ Agregar ajuste</button>';
+ s+='<h4><span class="st">6</span>Resultado</h4><div class="sum"><div><span>Ventas entregadas</span><span>'+L(c.bruto)+'</span></div><div><span>− Guías y envíos</span><span>'+L(c.guias)+'</span></div><div><span>− Cobros (4.6 %)</span><span>'+L(c.fees)+'</span></div><div><span>− Cambios por culpa del vendedor</span><span>'+L(c.camT)+'</span></div><div><span>± Ajustes</span><span>'+L(c.adjT)+'</span></div><div class="t"><span>Queda de ventas</span><span>'+L(c.rest)+'</span></div><div><span>Se paga el '+CFG.pago+' %</span><span class="pay">'+L(c.pago)+'</span></div></div>'
+ +'<div style="margin-top:10px">'+(CAN?'<button class="btn2" id="kplSave">💾 Guardar liquidación</button>':'')+'<button class="btn2 q" id="kplCsv">⬇ Descargar Excel</button><button class="btn2 q" id="kplPrint">🖨 Imprimir</button></div>'
+ +'<h4>Liquidaciones guardadas</h4>'+(ST.saved.slice(-15).reverse().map(function(l){return '<div class="o"><div class="top"><span>'+E(l.periodo)+'</span><span>'+L(l.pago)+'</span></div><div class="sub">'+E(l.vendedor||'Todos')+' · '+(l.ordenIds||[]).length+' órdenes · quedó '+L(l.queda)+'</div></div>'}).join('')||'<div class="box">Aún no hay liquidaciones guardadas.</div>')+'</div>';
+ var sy=h.scrollTop,pt=window.scrollY;h.innerHTML=s;wire(h,c);h.scrollTop=sy}
+function wire(h,c){var q=function(x,f){Array.prototype.forEach.call(h.querySelectorAll(x),f)},O=function(k){return ST.ov[k]=ST.ov[k]||{}};
+ var gi=function(i){return document.getElementById(i)};
+ gi('kplFrom').onchange=function(){if(this.value){ST.from=this.value;if(ST.to<ST.from)ST.to=ST.from;draw()}};gi('kplTo').onchange=function(){if(this.value){ST.to=this.value;if(ST.to<ST.from)ST.from=ST.to;draw()}};
+ gi('kplV').onchange=function(){ST.v=this.value;draw()};
+ q('[data-q]',function(e){e.onclick=function(){var k=e.dataset.q;quin(k==='1'?1:k==='2'?2:k);draw()}});
+ q('[data-cf]',function(e){e.onchange=function(){CFG[e.dataset.cf]=N(e.value);draw()}});
+ q('[data-g]',function(e){e.onchange=function(){O(e.dataset.g).guia=N(e.value);draw()}});q('[data-f]',function(e){e.onchange=function(){O(e.dataset.f).fee=N(e.value);draw()}});
+ q('[data-k]',function(e){e.onchange=function(){ST.culpa[e.dataset.k]=e.value;draw()}});q('[data-cg]',function(e){e.onchange=function(){O('c'+e.dataset.cg).guia=N(e.value);draw()}});
+ q('[data-an]',function(e){e.onchange=function(){ST.adj[e.dataset.an].nom=e.value}});q('[data-as]',function(e){e.onchange=function(){ST.adj[e.dataset.as].sg=+e.value;draw()}});
+ q('[data-at]',function(e){e.onchange=function(){ST.adj[e.dataset.at].tipo=e.value;draw()}});q('[data-av]',function(e){e.onchange=function(){ST.adj[e.dataset.av].val=N(e.value);draw()}});
+ q('[data-ad]',function(e){e.onclick=function(){ST.adj.splice(+e.dataset.ad,1);draw()}});
+ gi('kplAdd').onclick=function(){ST.adj.push({nom:'Ajuste',sg:-1,tipo:'fijo',val:0});draw()};
+ var ob=gi('kplOld');if(ob)ob.onclick=function(){ST.old=!ST.old;draw()};
+ gi('kplCsv').onclick=function(){csv(c)};gi('kplPrint').onclick=function(){window.print()};var sv=gi('kplSave');if(sv)sv.onclick=function(){save(c)}}
+function csv(c){var a=[['LIQUIDACION',ST.from+' a '+ST.to,ST.v||'Todos'],[],['Orden','Fecha','Mes','Vendedor','Destino','Pago','Total','Guia/envio','Cobro','Detalle cobro','Queda']];
+ c.ok.forEach(function(x){a.push([num(x.o),x.f,mesTxt(x.f),vend(x.o),x.loc?'Tegucigalpa':'Nacional',pagoTxt(x.o),x.tot,x.guia,x.fee,x.txt,x.neto])});
+ a.push([],['CAMBIOS Y DEVOLUCIONES'],['Orden','Tipo','Original','Culpa','Guia','Se cobra']);c.cams.forEach(function(x){a.push([num(x.o),x.o.tipoOrden,x.orig?num(x.orig):'',x.culpa,x.guia,x.cargo])});
+ a.push([],['NO ENTREGADAS (pasan a la siguiente quincena)']);c.pend.forEach(function(x){a.push([num(x.o),x.f,vend(x.o),x.tot])});
+ a.push([],['Ventas entregadas',c.bruto],['Guias y envios',-c.guias],['Cobros',-c.fees],['Cambios culpa vendedor',-c.camT],['Ajustes',c.adjT],['Queda de ventas',c.rest],['Pago '+CFG.pago+'%',c.pago]);
+ var t='\ufeff'+a.map(function(r){return r.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(',')}).join('\n'),l=document.createElement('a');
+ l.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));l.download='liquidacion_'+ST.from+'_a_'+ST.to+'.csv';l.click()}
 async function save(c){if(!c.ok.length&&!c.cams.length){alert('No hay nada que liquidar.');return}
- if(!confirm('¿Guardar liquidación de '+(ST.v||'todos')+' por '+L(c.pago)+'? Las órdenes entregadas quedan pagadas; las no entregadas pasan a la siguiente quincena.'))return;
- var d={periodo:ST.ym+(ST.q==1?' (1-15)':' (16-fin)'),vendedor:ST.v||'',ordenIds:c.ok.map(function(x){return x.id}).concat(c.cams.map(function(x){return x.id})),queda:c.rest,pago:c.pago,bruto:c.bruto,guias:c.guias,fees:c.fees,cambios:c.camT,ajustes:c.adjT,comPct:CFG.comPct,creado:new Date().toISOString(),por:(window.CURRENT_USER&&CURRENT_USER.nombre)||''};
+ if(!confirm('¿Guardar la liquidación de '+(ST.v||'todos')+' por '+L(c.pago)+'?\n\nLas órdenes entregadas quedan pagadas y no vuelven a salir. Las no entregadas pasan a la siguiente quincena.'))return;
+ var d={periodo:fmtD(ST.from)+' al '+fmtD(ST.to),desde:ST.from,hasta:ST.to,vendedor:ST.v||'',ordenIds:c.ok.map(function(x){return x.id}).concat(c.cams.map(function(x){return x.id})),queda:c.rest,pago:c.pago,bruto:c.bruto,guias:c.guias,fees:c.fees,cambios:c.camT,ajustes:c.adjT,pagoPct:CFG.pago,creado:new Date().toISOString(),por:(window.CURRENT_USER&&CURRENT_USER.nombre)||''};
  try{await window.db.collection('liquidacionesVendedores').add(d);ST.saved.push(d);ST.adj=[];ST.ov={};alert('Liquidación guardada.');draw()}catch(e){alert('No se pudo guardar: '+e.message)}}
-async function load(){try{var s=await window.db.collection('liquidacionesVendedores').limit(500).get();ST.saved=s.docs.map(function(d){return d.data()})}catch(e){ST.saved=[]}}
-function open(){if(!admin()){return}var o=$('kplOv');if(!o){o=document.createElement('div');o.id='kplOv';o.innerHTML='<button class="b g" style="background:#232d4d;color:#fff;border:0;border-radius:8px;padding:8px 12px" id="kplX">← Cerrar</button><h2>💸 Liquidación a vendedores</h2><div id="kplBody"></div>';document.body.appendChild(o);$('kplX').onclick=function(){o.classList.remove('on')}}
- var d=new Date();ST.ym=ST.ym||d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);ST.q=d.getDate()>15?2:1;o.classList.add('on');load().then(draw);draw()}
-window.kpLiquidacionAbrir=open;
-setInterval(function(){var f=$('kplFab');if(!f){f=document.createElement('button');f.id='kplFab';f.textContent='💸 Liquidación';f.onclick=open;document.body.appendChild(f)}f.style.display=admin()?'block':'none'},1500);
+window.kpLiqRender=render;
 })();
 </script>
 </body>
