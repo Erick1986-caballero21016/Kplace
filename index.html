@@ -28987,6 +28987,12 @@ function vtag(o){var n=uNum(o);return vend(o)+(n?' · #'+n:'')}
 function vLabel(){if(!ST.v)return 'todos los vendedores';if(ST.v.indexOf('n:')===0)return ST.v.slice(2);var u=uById(ST.v);return (u?u.nombre:'')+' #'+ST.v}
 function CANRE(){var u=window.CURRENT_USER;return !!(u&&(u.esAdmin||u.esEncargadoEnvios))}
 function userOpts(sel){return opts([['','— elegir vendedor —']].concat(users().filter(function(u){return u.activo!==false&&u.numeroUsuario}).map(function(u){return [fn(u.numeroUsuario),'#'+fn(u.numeroUsuario)+' · '+u.nombre+' · '+uRole(u)]})),sel)}
+function orphanList(){if(!ST.v||ST.v.indexOf('n:')!==0)return[];var nm=ST.v.slice(2);return (window.ORDERS||[]).filter(function(o){return vend(o)===nm&&!uNum(o)})}
+function orphanBox(){var l=orphanList();if(!l.length||!CANRE())return '';return '<div class="warn"><b>'+l.length+' órdenes</b> tienen el vendedor «'+E(ST.v.slice(2))+'», pero ese nombre no es un usuario; por eso no aparecen en Órdenes. Pásalas a un usuario:<div style="margin:8px 0"><select id="kplOrph">'+userOpts(uById('10001')?'10001':'')+'</select></div><button class="btn2" id="kplOrphGo">Pasar las '+l.length+' órdenes</button></div>'}
+async function orphanGo(){var un=document.getElementById('kplOrph').value,u=uById(un),l=orphanList();if(!u||!l.length){alert('Elige el vendedor al que pasan las órdenes.');return}
+ if(!confirm('¿Pasar '+l.length+' órdenes de «'+vend(l[0])+'» a '+u.nombre+' (#'+un+')?'))return;
+ try{for(var i=0;i<l.length;i+=400){var b=window.db.batch();l.slice(i,i+400).forEach(function(o){b.update(window.db.collection('orders').doc(String(o.id)),{vendedor:u.nombre,vendedorNumero:un})});await b.commit()}
+  l.forEach(function(o){o.vendedor=u.nombre;o.vendedorNumero=un});ST.v=un;alert('Listo: '+l.length+' órdenes ahora son de '+u.nombre+' (#'+un+').');draw()}catch(e){alert('No se pudo cambiar: '+e.message)}}
 async function reassign(id,un){var o=(window.ORDERS||[]).find(function(x){return String(x.id)===String(id)}),u=uById(un);if(!o||!u)return;
  if(!confirm('¿Cambiar el vendedor de la orden #'+num(o)+'?\n\nDe: '+vtag(o)+'\nA: '+u.nombre+' · #'+un))return;
  try{await window.db.collection('orders').doc(String(id)).update({vendedor:u.nombre,vendedorNumero:un});o.vendedor=u.nombre;o.vendedorNumero=un;draw()}catch(e){alert('No se pudo cambiar: '+e.message)}}
@@ -29027,7 +29033,7 @@ function draw(){var h=HOST;if(!h||!h.isConnected)return;var c=calc(),vs={};(wind
  +'<div style="margin:8px 0"><button class="btn2 q" data-q="ant">Quincena anterior</button><button class="btn2 q" data-q="1">1 al 15 (este mes)</button><button class="btn2 q" data-q="2">16 al fin (este mes)</button><button class="btn2 q" data-q="mes">Mes completo</button></div>'
  +'<label>Vendedor (con su número de usuario)</label><select id="kplV">'+opts([['','Todos los vendedores']].concat(vopts),ST.v)+'</select>'
  +'<details><summary>⚙ Porcentajes y tarifas</summary><div class="g2"><div><label>Pago al vendedor %</label><input type="number" step="0.1" data-cf="pago" value="'+CFG.pago+'"></div><div><label>Contra entrega Boxful %</label><input type="number" step="0.1" data-cf="ce" value="'+CFG.ce+'"></div><div><label>Link de pago %</label><input type="number" step="0.1" data-cf="link" value="'+CFG.link+'"></div><div><label>POS %</label><input type="number" step="0.1" data-cf="pos" value="'+CFG.pos+'"></div><div><label>Envío Tegucigalpa L.</label><input type="number" data-cf="local" value="'+CFG.local+'"></div><div><label>Devolución Tegucigalpa L.</label><input type="number" data-cf="devLocal" value="'+CFG.devLocal+'"></div></div></details></div>'
- +'<div class="box" style="margin-top:0"><b>Liquidación del '+fmtD(ST.from)+' al '+fmtD(ST.to)+'</b> · '+E(vLabel())+'</div>';
+ +'<div class="box" style="margin-top:0"><b>Liquidación del '+fmtD(ST.from)+' al '+fmtD(ST.to)+'</b> · '+E(vLabel())+'</div>'+orphanBox();
  if(c.old)s+='<div class="warn">⚠ Hay <b>'+c.old+' órdenes entregadas de fechas anteriores</b> que todavía no se han liquidado. <button class="btn2" id="kplOld">Incluirlas</button></div>';
  if(ST.old)s+='<div class="warn">Incluyendo órdenes entregadas de antes del '+fmtD(ST.from)+'. <button class="btn2 q" id="kplOld">Quitarlas</button></div>';
  s+='<h4><span class="st">2</span>Órdenes entregadas ('+c.ok.length+') — se pagan</h4><p class="sub">Puedes corregir la guía o el cobro de cualquier orden.</p>';
@@ -29056,7 +29062,7 @@ function wire(h,c){var q=function(x,f){Array.prototype.forEach.call(h.querySelec
  q('[data-at]',function(e){e.onchange=function(){ST.adj[e.dataset.at].tipo=e.value;draw()}});q('[data-av]',function(e){e.onchange=function(){ST.adj[e.dataset.av].val=N(e.value);draw()}});
  q('[data-ad]',function(e){e.onclick=function(){ST.adj.splice(+e.dataset.ad,1);draw()}});
  gi('kplAdd').onclick=function(){ST.adj.push({nom:'Ajuste',sg:-1,tipo:'fijo',val:0});draw()};
- var ob=gi('kplOld');if(ob)ob.onclick=function(){ST.old=!ST.old;draw()};
+ var og=gi('kplOrphGo');if(og)og.onclick=orphanGo;var ob=gi('kplOld');if(ob)ob.onclick=function(){ST.old=!ST.old;draw()};
  gi('kplCsv').onclick=function(){csv(c)};gi('kplPrint').onclick=function(){window.print()};var sv=gi('kplSave');if(sv)sv.onclick=function(){save(c)}}
 function csv(c){var a=[['LIQUIDACION',ST.from+' a '+ST.to,vLabel()],[],['Orden','Fecha','Mes','Vendedor','Destino','Pago','Total','Guia/envio','Cobro','Detalle cobro','Queda']];
  c.ok.forEach(function(x){a.push([num(x.o),x.f,mesTxt(x.f),vtag(x.o),x.loc?'Tegucigalpa':'Nacional',pagoTxt(x.o),x.tot,x.guia,x.fee,x.txt,x.neto])});
