@@ -28976,6 +28976,15 @@ window.kpBoxfulRetry=async function(){try{toast('Renovando conexión con Boxful�
 .kliq .warn{background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55);border-radius:14px;padding:12px;margin:10px 0}
 .kliq .empty{border:1px dashed rgba(127,127,127,.4);border-radius:14px;padding:14px;text-align:center;opacity:.75}
 .kliq details.set summary{cursor:pointer;font-weight:700;padding:8px 0}
+.kliq .db{position:relative;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.12);border-radius:14px;padding:10px 12px}
+.kliq .db small{display:block;font-size:11px;opacity:.75;letter-spacing:.06em;text-transform:uppercase}.kliq .db b{font-size:16px}
+.kliq .db input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;border:0;padding:0;margin:0;background:transparent}
+.kliq .dr{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}.kliq .dr .ar{opacity:.6;font-size:18px}
+.kliq .dias{text-align:center;font-size:12px;opacity:.75;margin-top:6px}
+.kliq .pills{flex-wrap:wrap;overflow:visible}.kliq .pills button{flex:0 0 auto}
+.kliq details.row{border-left:4px solid #22c55e}.kliq details.row.pe{border-left-color:#f59e0b}.kliq details.row.ca{border-left-color:#ef4444}
+.kliq .r span{display:block}.kliq .chip.rd{background:rgba(239,68,68,.28)}.kliq .chip.am{background:rgba(245,158,11,.28)}
+.kliq .calc{font-size:12px;opacity:.8;margin-top:4px}.kliq .ed .btn2,.kliq .ed button{min-height:38px;padding:6px 12px;border-radius:12px;border:0;font-weight:700;font-size:13px;background:rgba(127,127,127,.25);color:inherit;margin:8px 6px 0 0}
 </style>
 <script id="kpl-liquidacion">
 (function(){
@@ -28988,9 +28997,15 @@ function fmtD(f){try{return new Date(f+'T12:00:00').toLocaleDateString('es-HN',{
 function mesTxt(f){try{return new Date(f+'T12:00:00').toLocaleDateString('es-HN',{month:'long',year:'numeric'})}catch(e){return f}}
 function num(o){try{return window.kpNumeroOrden?kpNumeroOrden(o):String(o.numeroOrden||o.id).slice(-6)}catch(e){return String(o.id).slice(-6)}}
 function ent(o){return o.entregado===true||o.estadoEntrega==='entregada'||/^entregada$/i.test(o.estado||'')}
+function toD(v){if(!v)return '';try{if(v.toDate)v=v.toDate();else if(v.seconds)v=new Date(v.seconds*1000);else if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v))return v;else v=new Date(v);return isNaN(v)?'':iso(v)}catch(e){return ''}}
+function canc(o){return o.estadoEntrega==='cancelada'||o.cancelada===true||/cancelad/i.test(String(o.estado||''))}
+function estNom(o){var e=String(o.estadoEntrega||'pendiente');return e==='no_entregada'||e==='no_entregado'?'No entregada':'Pendiente'}
 function entDate(o){var v=o.entregadoAt;if(!v)return '';try{if(v.toDate)v=v.toDate();else if(v.seconds)v=new Date(v.seconds*1000);else v=new Date(v);return isNaN(v)?'':iso(v)}catch(e){return ''}}
 function esCambio(o){return o.tipoOrden==='cambio'||o.tipoOrden==='devolucion'||o.tipoOrden==='remplazo'||o.kpTipoIncidencia==='cambio'}
-function esLocal(o){return o.tipoEntrega==='tegucigalpa'}
+function dest(o){var t=o.tipoEntrega==='programada'?(o.programadaTipo||''):o.tipoEntrega;return t==='tegucigalpa'?'tegu':t==='roatan'?'roatan':'nac'}
+function esLocal(o){return dest(o)==='tegu'}
+function dNom(x){return x.loc?'Tegucigalpa':(dest(x.o)==='roatan'?'Roatán':'Nacional')}
+function gNom(x){return x.loc?'Envío Tegucigalpa':(dest(x.o)==='roatan'?'Envío Roatán':'Guía Boxful')}
 function vend(o){return String(o.vendedor||'').trim()}
 function fn(n){return String(n||'').replace(/\D/g,'').slice(-5).padStart(5,'0')}
 function users(){return (window.VENDEDORES||[]).filter(function(u){return u&&u.nombre})}
@@ -29012,7 +29027,7 @@ function feeFor(o,tot,loc){var parts=o.metodoPago==='mitad'?[{m:o.metodoPagoMita
   if(m==='efectivo'){if(!loc){k='Contra entrega Boxful';pc=CFG.ce}}else if(m==='pos'){k='POS';pc=CFG.pos}else if(/link/.test(m)){k='Link de pago';pc=CFG.link}
   if(k&&a>0){var f=R2(a*pc/100);fee+=f;tx.push(k+' '+pc+'% de '+L(a))}else if(a>0&&m)tx.push((m==='efectivo'?'Efectivo local':m.charAt(0).toUpperCase()+m.slice(1))+' '+L(a)+' · sin cobro')});
  return{fee:R2(fee),txt:tx.join(' + ')||'Sin método de pago'}}
-function calc(){var pid=paid(),rows=[],cams=[];
+function calc(){var pid=paid(),rows=[],cams=[],cancs=[];
  (window.ORDERS||[]).forEach(function(o){if(!o||pid[String(o.id)])return;
   if(ST.v){if(ST.v.indexOf('n:')===0){if(vend(o)!==ST.v.slice(2)||uNum(o))return}else if(uNum(o)!==ST.v)return}
   var f=String(o.fecha||'').slice(0,10);if(!f||f>ST.to)return;if(['frecuente','recoleccion','hazab_envio','hazab_listo'].indexOf(o.tipoOrden)>=0)return;
@@ -29020,14 +29035,16 @@ function calc(){var pid=paid(),rows=[],cams=[];
      guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),
      cargo=cv!=='vendedor'?0:(loc?CFG.local+((o.tipoOrden==='devolucion'||o.esDevolucion)?CFG.devLocal:0):R2(guia*2));
      cams.push({o:o,id:String(o.id),orig:orig,culpa:cv,loc:loc,guia:guia,cargo:cargo})}return}
+  if(canc(o)){var cd=toD(o.canceladaFecha);if(!(f>=ST.from||(cd&&cd>=ST.from&&cd<=ST.to)))return;var oc=ST.ov['x'+o.id]||{},lc=esLocal(o);
+   cancs.push({o:o,id:String(o.id),f:f,loc:lc,tot:N(o.totalPedido||o.total),cobro:N(oc.cobro),guiaRef:lc?CFG.local:N(o.boxfulSelectedQuotePrice)});return}
   var d=ent(o),carried=false;
   if(f<ST.from&&d){var ed=entDate(o);if(!(ed&&ed>=ST.from&&ed<=ST.to))return;carried=true}
   var loc=esLocal(o),tot=N(o.totalPedido||o.total),ov=ST.ov[String(o.id)]||{},guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),ff=feeFor(o,tot,loc),fee=ov.fee!=null?N(ov.fee):ff.fee;
   rows.push({o:o,id:String(o.id),f:f,loc:loc,tot:tot,guia:guia,fee:fee,txt:ff.txt,neto:R2(tot-guia-fee),ent:d,carried:carried,viejo:f<ST.from})});
  var ok=rows.filter(function(x){return x.ent}).sort(function(a,b){return a.f<b.f?-1:1}),pend=rows.filter(function(x){return!x.ent}).sort(function(a,b){return a.f<b.f?-1:1});
- var S=function(a,k){return a.reduce(function(t,x){return t+x[k]},0)},bruto=S(ok,'tot'),guias=S(ok,'guia'),fees=S(ok,'fee'),camT=S(cams,'cargo'),adjT=0;
- ST.adj.forEach(function(a){var base=bruto-guias-fees-camT,v=a.tipo==='pct'?R2(base*N(a.val)/100):N(a.val);a.calc=a.sg*v;adjT+=a.calc});
- var rest=R2(bruto-guias-fees-camT+adjT);return{ok:ok,pend:pend,cams:cams,bruto:bruto,guias:guias,fees:fees,camT:camT,adjT:adjT,rest:rest,pago:R2(Math.max(0,rest)*CFG.pago/100),pendT:S(pend,'tot')}}
+ var S=function(a,k){return a.reduce(function(t,x){return t+x[k]},0)},bruto=S(ok,'tot'),guias=S(ok,'guia'),fees=S(ok,'fee'),guiasN=S(ok.filter(function(x){return!x.loc&&dest(x.o)!=='roatan'}),'guia'),enviosR=S(ok.filter(function(x){return dest(x.o)==='roatan'}),'guia'),enviosT=S(ok.filter(function(x){return x.loc}),'guia'),camT=S(cams,'cargo'),cancT=S(cancs,'cobro'),adjT=0;
+ ST.adj.forEach(function(a){var base=bruto-guias-fees-camT-cancT,v=a.tipo==='pct'?R2(base*N(a.val)/100):N(a.val);a.calc=a.sg*v;adjT+=a.calc});
+ var rest=R2(bruto-guias-fees-camT-cancT+adjT);return{enviosR:enviosR,guiasN:guiasN,enviosT:enviosT,ok:ok,pend:pend,cancs:cancs,cancT:cancT,cams:cams,bruto:bruto,guias:guias,fees:fees,camT:camT,adjT:adjT,rest:rest,pago:R2(Math.max(0,rest)*CFG.pago/100),pendT:S(pend,'tot')}}
 function opts(a,sel){return a.map(function(x){return '<option value="'+E(x[0])+'"'+(String(x[0])===String(sel)?' selected':'')+'>'+E(x[1])+'</option>'}).join('')}
 function userOpts(sel){return opts([['','— elegir vendedor —']].concat(users().filter(function(u){return u.activo!==false&&u.numeroUsuario}).map(function(u){return [fn(u.numeroUsuario),'#'+fn(u.numeroUsuario)+' · '+u.nombre+' · '+uRole(u)]})),sel)}
 function orphanList(){if(!ST.v||ST.v.indexOf('n:')!==0)return[];var nm=ST.v.slice(2);return (window.ORDERS||[]).filter(function(o){return vend(o)===nm&&!uNum(o)})}
@@ -29043,28 +29060,33 @@ var HOST=null,CAN=true;
 function render(e,can){if(e){HOST=e;CAN=can!==false}if(!HOST)return;if(!ST.from)quin('ant');
  if(!ST.loaded){ST.loaded=true;try{window.db.collection('liquidacionesVendedores').limit(500).get().then(function(sn){ST.saved=sn.docs.map(function(d){return d.data()});draw()}).catch(function(){})}catch(x){}}
  draw()}
-function rowHtml(x,showV){var vSel=CANRE()?'<label>Vendedor de esta orden (cambiar)</label><select data-rv="'+x.id+'">'+userOpts(uNum(x.o))+'</select>':'';
- return '<details class="row" data-d="'+x.id+'"'+(ST.open[x.id]?' open':'')+'><summary><div><b>#'+E(num(x.o))+'</b> <span class="mut">'+fmtD(x.f)+'</span><div class="chips"><span class="chip">'+(x.loc?'Tegucigalpa':'Nacional')+'</span><span class="chip">'+E(pagoNom(x.o))+'</span>'+(x.carried?'<span class="chip a">pendiente anterior, ya entregada</span>':'')+'</div><div class="mut">'+E(vtag(x.o))+'</div></div>'
- +'<div class="r"><b>'+L(x.tot)+'</b>'+(x.ent?'<span class="ok">queda '+L(x.neto)+'</span>':'<span class="mut">'+E((x.o.estadoEntrega||'pendiente').replace(/_/g,' '))+'</span>')+'<span class="mut">✎ editar</span></div></summary>'
- +'<div class="ed">'+(x.ent?'<div class="g2"><div><label>'+(x.loc?'Envío Tegucigalpa':'Guía Boxful')+' (−)</label><input type="number" data-g="'+x.id+'" value="'+x.guia+'"></div><div><label>Cobro (−)</label><input type="number" step="0.01" data-f="'+x.id+'" value="'+x.fee+'"></div></div><div class="mut" style="margin-top:6px">'+E(x.txt)+'</div>':'')+vSel+'</div></details>'}
+function vSelHtml(x){return CANRE()?'<label>Vendedor de esta orden (cambiar)</label><select data-rv="'+x.id+'">'+userOpts(uNum(x.o))+'</select>':''}
+function rowHtml(x){var ok=x.ent;
+ return '<details class="row'+(ok?'':' pe')+'" data-d="'+x.id+'"'+(ST.open[x.id]?' open':'')+'><summary><div><b>#'+E(num(x.o))+'</b> <span class="mut">'+fmtD(x.f)+'</span><div class="chips">'+(ok?'<span class="chip g">Entregada</span>':'<span class="chip am">'+estNom(x.o)+'</span>')+'<span class="chip">'+dNom(x)+'</span><span class="chip">'+E(pagoNom(x.o))+'</span>'+(dest(x.o)==='roatan'?'<span class="chip a">'+(x.o.envioClientePaga?'Cliente paga el envío':'Envío pagado')+'</span>':'')+(x.carried?'<span class="chip a">venía pendiente</span>':'')+'</div><div class="mut">'+E(vtag(x.o))+'</div>'
+ +(ok?'<div class="calc">'+gNom(x)+' −'+L(x.guia)+' · Cobro −'+L(x.fee)+'</div>':'')+'</div>'
+ +'<div class="r"><b>'+L(x.tot)+'</b>'+(ok?'<span class="ok">queda '+L(x.neto)+'</span>':'<span class="mut">no se paga aún</span>')+'<span class="mut">✎ editar</span></div></summary>'
+ +'<div class="ed">'+(ok?'<div class="g2"><div><label>'+gNom(x)+' (−)</label><input type="number" data-g="'+x.id+'" value="'+x.guia+'"></div><div><label>Cobro (−)</label><input type="number" step="0.01" data-f="'+x.id+'" value="'+x.fee+'"></div></div><div class="mut" style="margin-top:6px">'+E(x.txt)+'</div>':'<div class="mut" style="margin-top:8px">Esta orden aún no está entregada, por eso no se paga en esta liquidación.</div>')+vSelHtml(x)+'</div></details>'}
+function cancHtml(x){return '<details class="row ca" data-d="'+x.id+'"'+(ST.open[x.id]?' open':'')+'><summary><div><b>#'+E(num(x.o))+'</b> <span class="mut">'+fmtD(x.f)+'</span><div class="chips"><span class="chip rd">Cancelada</span><span class="chip">'+dNom(x)+'</span><span class="chip">'+E(pagoNom(x.o))+'</span></div><div class="mut">'+E(vtag(x.o))+'</div></div>'
+ +'<div class="r"><b>'+L(x.tot)+'</b>'+(x.cobro?'<span class="bad">se cobra − '+L(x.cobro)+'</span>':'<span class="mut">no se cobra nada</span>')+'<span class="mut">✎ cobrar</span></div></summary>'
+ +'<div class="ed"><label>¿Cobrarle algo al vendedor por esta cancelación? (L.)</label><input type="number" step="0.01" data-cc="'+x.id+'" value="'+x.cobro+'"><div><button data-cam="'+x.id+'" data-amt="'+x.guiaRef+'">Cobrar la guía ('+L(x.guiaRef)+')</button><button data-cam="'+x.id+'" data-amt="0">No cobrar nada</button></div>'+vSelHtml(x)+'</div></details>'}
 function draw(){var h=HOST;if(!h||!h.isConnected)return;var c=calc(),vs={};
  (window.ORDERS||[]).forEach(function(o){if(!vend(o))return;var n=uNum(o),k=n||('n:'+vend(o));vs[k]=(vs[k]||0)+1});
  var vopts=Object.keys(vs).map(function(k){var lab;if(k.indexOf('n:')===0)lab=k.slice(2)+' · sin usuario';else{var u=uById(k);lab='#'+k+' · '+(u?u.nombre+' · '+uRole(u):'usuario no encontrado')}return [k,lab+' ('+vs[k]+' órdenes)']}).sort(function(a,b){return a[1]<b[1]?-1:1});
  var Q=[['ant','Quincena anterior'],['1','1 al 15'],['2','16 al fin'],['mes','Este mes'],['mant','Mes anterior']];
  var s='<div class="kliq"><div class="hero"><div class="lb">Pago a</div><div style="font-size:17px;font-weight:700">'+E(vLabel())+'</div><div class="big">'+L(c.pago)+'</div><div class="per">📅 '+fmtD(ST.from)+' al '+fmtD(ST.to)+' · '+CFG.pago+' % de '+L(c.rest)+'</div>'
- +'<div class="kp"><div><small>Entregadas</small><b>'+c.ok.length+'</b></div><div><small>Ventas</small><b>'+L(c.bruto)+'</b></div><div><small>Pendientes</small><b>'+c.pend.length+'</b></div></div>'
+ +'<div class="kp"><div><small>Entregadas</small><b>'+c.ok.length+'</b></div><div><small>Ventas</small><b>'+L(c.bruto)+'</b></div><div><small>Pendientes</small><b>'+c.pend.length+(c.cancs.length?' · '+c.cancs.length+' canc.':'')+'</b></div></div>'
  +'<div class="acts"><button class="btn2" id="kplXls">⬇ Descargar Excel</button><button class="btn2" id="kplShare">📤 Compartir Excel</button>'+(CAN?'<button class="btn2 pr" id="kplSave" style="grid-column:1/3">💾 Guardar liquidación</button>':'')+'</div></div>'
- +'<div class="card"><div class="g2"><div><label>📅 Desde</label><input type="date" id="kplFrom" value="'+ST.from+'"></div><div><label>📅 Hasta</label><input type="date" id="kplTo" value="'+ST.to+'"></div></div>'
+ +'<div class="card"><div class="dr"><div class="db"><small>📅 Desde</small><b>'+fmtD(ST.from)+'</b><input type="date" id="kplFrom" value="'+ST.from+'"></div><span class="ar">→</span><div class="db"><small>📅 Hasta</small><b>'+fmtD(ST.to)+'</b><input type="date" id="kplTo" value="'+ST.to+'"></div></div><div class="dias">'+(Math.round((new Date(ST.to+'T12:00:00')-new Date(ST.from+'T12:00:00'))/864e5)+1)+' días · toca una fecha para abrir el calendario</div>'
  +'<div class="pills">'+Q.map(function(q){return '<button data-q="'+q[0]+'"'+(ST.qk===q[0]?' class="on"':'')+'>'+q[1]+'</button>'}).join('')+'</div>'
  +'<label>Vendedor</label><select id="kplV">'+opts([['','Todos los vendedores']].concat(vopts),ST.v)+'</select>'
  +'<details class="set"><summary>⚙ Porcentajes y tarifas</summary><div class="g2"><div><label>Pago al vendedor %</label><input type="number" step="0.1" data-cf="pago" value="'+CFG.pago+'"></div><div><label>Contra entrega Boxful %</label><input type="number" step="0.1" data-cf="ce" value="'+CFG.ce+'"></div><div><label>Link de pago %</label><input type="number" step="0.1" data-cf="link" value="'+CFG.link+'"></div><div><label>POS %</label><input type="number" step="0.1" data-cf="pos" value="'+CFG.pos+'"></div><div><label>Envío Tegucigalpa L.</label><input type="number" data-cf="local" value="'+CFG.local+'"></div><div><label>Devolución Tegucigalpa L.</label><input type="number" data-cf="devLocal" value="'+CFG.devLocal+'"></div></div></details></div>'+orphanBox();
  s+='<h4>✅ Entregadas <span class="n">'+c.ok.length+'</span></h4>';
  var cm='';c.ok.forEach(function(x){var m=x.f.slice(0,7);if(m!==cm){cm=m;var g=c.ok.filter(function(y){return y.f.slice(0,7)===m});s+='<div class="mes"><span>'+mesTxt(x.f)+'</span><span>'+g.length+' órdenes · '+L(g.reduce(function(t,y){return t+y.tot},0))+'</span></div>'}s+=rowHtml(x)});
  if(!c.ok.length)s+='<div class="empty">No hay órdenes entregadas en estas fechas.</div>';
- s+='<h4>⏳ Pendientes de entrega <span class="n">'+c.pend.length+'</span></h4><div class="mut" style="margin:-4px 2px 8px">No se pagan todavía. Pasan a la siguiente quincena.</div>'+c.pend.map(function(x){return rowHtml(x)}).join('')+(c.pend.length?'':'<div class="empty">No hay pendientes.</div>');
- s+='<h4>🔁 Cambios y devoluciones <span class="n">'+c.cams.length+'</span></h4><div class="mut" style="margin:-4px 2px 8px">Culpa del vendedor: se cobran las guías (ida y vuelta). Del cliente o del empacador: no se cobra.</div>'+c.cams.map(function(x){return '<div class="card"><div style="display:flex;justify-content:space-between;font-weight:700"><span>#'+E(num(x.o))+' · '+E(x.o.tipoOrden||'cambio')+'</span><span class="'+(x.cargo?'bad':'mut')+'">'+(x.cargo?'− '+L(x.cargo):'No se cobra')+'</span></div><div class="mut">'+(x.orig?'De la orden #'+E(num(x.orig))+' · ':'')+fmtD(String(x.o.fecha||'').slice(0,10))+' · '+(x.loc?'Tegucigalpa':'Nacional')+'</div><div class="g2"><div><label>¿De quién fue la culpa?</label><select data-k="'+x.id+'">'+opts([['cliente','Del cliente'],['vendedor','Del vendedor'],['empacador','Del empacador']],x.culpa)+'</select></div><div><label>Guía (L.)</label><input type="number" data-cg="'+x.id+'" value="'+x.guia+'"></div></div></div>'}).join('')+(c.cams.length?'':'<div class="empty">No hay cambios en estas fechas.</div>');
+ s+='<h4>⏳ Pendientes y canceladas <span class="n">'+(c.pend.length+c.cancs.length)+'</span></h4><div class="mut" style="margin:-4px 2px 8px">Las pendientes no se pagan todavía y pasan a la siguiente quincena. En las canceladas puedes cobrarle algo al vendedor.</div>'+c.pend.map(function(x){return rowHtml(x)}).join('')+c.cancs.map(cancHtml).join('')+((c.pend.length+c.cancs.length)?'':'<div class="empty">No hay pendientes ni canceladas.</div>');
+ s+='<h4>🔁 Cambios y devoluciones <span class="n">'+c.cams.length+'</span></h4><div class="mut" style="margin:-4px 2px 8px">Culpa del vendedor: se cobran las guías (ida y vuelta). Del cliente o del empacador: no se cobra.</div>'+c.cams.map(function(x){return '<div class="card"><div style="display:flex;justify-content:space-between;font-weight:700"><span>#'+E(num(x.o))+' · '+E(x.o.tipoOrden||'cambio')+'</span><span class="'+(x.cargo?'bad':'mut')+'">'+(x.cargo?'− '+L(x.cargo):'No se cobra')+'</span></div><div class="mut">'+(x.orig?'De la orden #'+E(num(x.orig))+' · ':'')+fmtD(String(x.o.fecha||'').slice(0,10))+' · '+dNom(x)+'</div><div class="g2"><div><label>¿De quién fue la culpa?</label><select data-k="'+x.id+'">'+opts([['cliente','Del cliente'],['vendedor','Del vendedor'],['empacador','Del empacador']],x.culpa)+'</select></div><div><label>Guía (L.)</label><input type="number" data-cg="'+x.id+'" value="'+x.guia+'"></div></div></div>'}).join('')+(c.cams.length?'':'<div class="empty">No hay cambios en estas fechas.</div>');
  s+='<h4>➕➖ Sumar o restar algo más</h4>'+ST.adj.map(function(a,i){return '<div class="card"><label style="margin-top:0">Concepto</label><input data-an="'+i+'" value="'+E(a.nom)+'"><div class="g2"><div><label>Sumar o restar</label><select data-as="'+i+'">'+opts([[1,'➕ Sumar'],[-1,'➖ Restar']],a.sg)+'</select></div><div><label>Tipo</label><select data-at="'+i+'">'+opts([['fijo','Monto en L.'],['pct','Porcentaje %']],a.tipo)+'</select></div></div><div class="g2"><div><label>Valor</label><input type="number" step="0.01" data-av="'+i+'" value="'+a.val+'"></div><div><label>&nbsp;</label><button class="btn2 q" data-ad="'+i+'">Quitar ('+L(a.calc||0)+')</button></div></div></div>'}).join('')+'<button class="btn2 q" id="kplAdd" style="width:100%">+ Agregar ajuste</button>';
- s+='<h4>🧾 Resumen</h4><div class="rec"><div><span>Ventas entregadas</span><span>'+L(c.bruto)+'</span></div><div><span>− Guías y envíos</span><span>'+L(c.guias)+'</span></div><div><span>− Cobros (4.6 %)</span><span>'+L(c.fees)+'</span></div><div><span>− Cambios culpa del vendedor</span><span>'+L(c.camT)+'</span></div><div><span>± Ajustes</span><span>'+L(c.adjT)+'</span></div><div class="t"><span>Queda de ventas</span><span>'+L(c.rest)+'</span></div><div><span>Se paga el '+CFG.pago+' %</span><span class="pay">'+L(c.pago)+'</span></div></div>'
+ s+='<h4>🧾 Resumen</h4><div class="rec"><div><span>Ventas entregadas</span><span>'+L(c.bruto)+'</span></div><div><span>− Guías Boxful (nacional)</span><span>'+L(c.guiasN)+'</span></div><div><span>− Envíos Tegucigalpa</span><span>'+L(c.enviosT)+'</span></div><div><span>− Envíos Roatán</span><span>'+L(c.enviosR)+'</span></div><div><span>− Cobros (4.6 %)</span><span>'+L(c.fees)+'</span></div><div><span>− Cambios culpa del vendedor</span><span>'+L(c.camT)+'</span></div><div><span>− Cobros por cancelaciones</span><span>'+L(c.cancT)+'</span></div><div><span>± Ajustes</span><span>'+L(c.adjT)+'</span></div><div class="t"><span>Queda de ventas</span><span>'+L(c.rest)+'</span></div><div><span>Se paga el '+CFG.pago+' %</span><span class="pay">'+L(c.pago)+'</span></div></div>'
  +'<div class="acts" style="margin-top:12px"><button class="btn2 q" id="kplPrint">🖨 Imprimir</button></div>'
  +'<h4>📚 Liquidaciones guardadas</h4>'+(ST.saved.slice(-15).reverse().map(function(l){return '<div class="card"><div style="display:flex;justify-content:space-between;font-weight:700"><span>'+E(l.periodo)+'</span><span class="ok">'+L(l.pago)+'</span></div><div class="mut">'+E(l.vendedor||'Todos')+' · '+(l.ordenIds||[]).length+' órdenes · quedó '+L(l.queda)+'</div></div>'}).join('')||'<div class="empty">Aún no hay liquidaciones guardadas.</div>')+'</div>';
  var sy=h.scrollTop;h.innerHTML=s;wire(h,c);h.scrollTop=sy}
@@ -29076,6 +29098,7 @@ function wire(h,c){var q=function(x,f){Array.prototype.forEach.call(h.querySelec
  q('details[data-d]',function(e){e.addEventListener('toggle',function(){ST.open[e.dataset.d]=e.open})});
  q('[data-g]',function(e){e.onchange=function(){O(e.dataset.g).guia=N(e.value);draw()}});q('[data-f]',function(e){e.onchange=function(){O(e.dataset.f).fee=N(e.value);draw()}});
  q('[data-rv]',function(e){e.onchange=function(){if(e.value)reassign(e.dataset.rv,e.value);else draw()}});
+ q('[data-cc]',function(e){e.onchange=function(){O('x'+e.dataset.cc).cobro=N(e.value);draw()}});q('[data-cam]',function(e){e.onclick=function(){O('x'+e.dataset.cam).cobro=N(e.dataset.amt);draw()}});
  q('[data-k]',function(e){e.onchange=function(){ST.culpa[e.dataset.k]=e.value;draw()}});q('[data-cg]',function(e){e.onchange=function(){O('c'+e.dataset.cg).guia=N(e.value);draw()}});
  q('[data-an]',function(e){e.onchange=function(){ST.adj[e.dataset.an].nom=e.value}});q('[data-as]',function(e){e.onchange=function(){ST.adj[e.dataset.as].sg=+e.value;draw()}});
  q('[data-at]',function(e){e.onchange=function(){ST.adj[e.dataset.at].tipo=e.value;draw()}});q('[data-av]',function(e){e.onchange=function(){ST.adj[e.dataset.av].val=N(e.value);draw()}});
@@ -29093,28 +29116,28 @@ function xls(c,share){if(!window.XLSX){alert('No se cargó la librería de Excel
  function sheet(rows,w,merge){var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=w.map(function(x){return{wch:x}});if(merge)ws['!merges']=merge;return ws}
  var per=fmtD(ST.from)+' al '+fmtD(ST.to),vl=vLabel(),wb=X.utils.book_new();
  var r1=[[cell('LIQUIDACIÓN A VENDEDOR',sT)],[cell('Vendedor',sK),cell(vl)],[cell('Periodo',sK),cell(per)],[cell('Generado',sK),cell(new Date().toLocaleString('es-HN'))],[],[cell('Concepto',sH),cell('Monto',sH)],
-  [cell('Ventas entregadas',{border:B}),cell(c.bruto,{border:B},M)],[cell('(−) Guías y envíos',{border:B}),cell(-c.guias,{border:B},M)],[cell('(−) Cobros (contra entrega / link / POS)',{border:B}),cell(-c.fees,{border:B},M)],[cell('(−) Cambios por culpa del vendedor',{border:B}),cell(-c.camT,{border:B},M)]];
+  [cell('Ventas entregadas',{border:B}),cell(c.bruto,{border:B},M)],[cell('(−) Guías Boxful (nacional)',{border:B}),cell(-c.guiasN,{border:B},M)],[cell('(−) Envíos Tegucigalpa',{border:B}),cell(-c.enviosT,{border:B},M)],[cell('(−) Envíos Roatán',{border:B}),cell(-c.enviosR,{border:B},M)],[cell('(−) Cobros (contra entrega / link / POS)',{border:B}),cell(-c.fees,{border:B},M)],[cell('(−) Cambios por culpa del vendedor',{border:B}),cell(-c.camT,{border:B},M)],[cell('(−) Cobros por cancelaciones',{border:B}),cell(-c.cancT,{border:B},M)]];
  ST.adj.forEach(function(a){r1.push([cell('(±) '+a.nom,{border:B}),cell(a.calc||0,{border:B},M)])});
- r1.push([cell('QUEDA DE VENTAS',sTot),cell(c.rest,sTot,M)],[cell('PAGO AL VENDEDOR ('+CFG.pago+' %)',sPay),cell(c.pago,sPay,M)],[],[cell('Órdenes entregadas (pagadas)',sK),cell(c.ok.length)],[cell('Pendientes de entrega (pasan a la siguiente quincena)',sK),cell(c.pend.length)],[cell('Cambios y devoluciones',sK),cell(c.cams.length)]);
+ r1.push([cell('QUEDA DE VENTAS',sTot),cell(c.rest,sTot,M)],[cell('PAGO AL VENDEDOR ('+CFG.pago+' %)',sPay),cell(c.pago,sPay,M)],[],[cell('Órdenes entregadas (pagadas)',sK),cell(c.ok.length)],[cell('Pendientes de entrega (pasan a la siguiente quincena)',sK),cell(c.pend.length)],[cell('Canceladas',sK),cell(c.cancs.length)],[cell('Cambios y devoluciones',sK),cell(c.cams.length)]);
  X.utils.book_append_sheet(wb,sheet(r1,[52,22],[{s:{r:0,c:0},e:{r:0,c:1}}]),'Resumen');
- var h2=['Orden','Fecha','Mes','Vendedor','Destino','Pago','Total','Guía / envío','Cobro','Detalle del cobro','Queda'].map(function(t){return cell(t,sH)}),r2=[h2];
- c.ok.forEach(function(x,i){var b=body(i),br=body(i,true);r2.push([cell('#'+num(x.o),b),cell(x.f,b),cell(mesTxt(x.f),b),cell(vtag(x.o),b),cell(x.loc?'Tegucigalpa':'Nacional',b),cell(pagoNom(x.o),b),cell(x.tot,br,M),cell(-x.guia,br,M),cell(-x.fee,br,M),cell(x.txt,b),cell(x.neto,br,M)])});
- r2.push([cell('TOTAL',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell(c.bruto,sTot,M),cell(-c.guias,sTot,M),cell(-c.fees,sTot,M),cell('',sTot),cell(R2(c.bruto-c.guias-c.fees),sTot,M)]);
- X.utils.book_append_sheet(wb,sheet(r2,[9,12,16,26,13,14,14,14,14,44,14]),'Órdenes entregadas');
+ var h2=['Orden','Fecha','Mes','Vendedor','Destino','Pago','Total','Guía Boxful','Envío Tegucigalpa','Envío Roatán','Cobro','Detalle del cobro','Queda'].map(function(t){return cell(t,sH)}),r2=[h2];
+ c.ok.forEach(function(x,i){var b=body(i),br=body(i,true);r2.push([cell('#'+num(x.o),b),cell(x.f,b),cell(mesTxt(x.f),b),cell(vtag(x.o),b),cell(dNom(x),b),cell(pagoNom(x.o),b),cell(x.tot,br,M),cell(!x.loc&&dest(x.o)!=='roatan'?-x.guia:0,br,M),cell(x.loc?-x.guia:0,br,M),cell(dest(x.o)==='roatan'?-x.guia:0,br,M),cell(-x.fee,br,M),cell(x.txt,b),cell(x.neto,br,M)])});
+ r2.push([cell('TOTAL',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell(c.bruto,sTot,M),cell(-c.guiasN,sTot,M),cell(-c.enviosT,sTot,M),cell(-c.enviosR,sTot,M),cell(-c.fees,sTot,M),cell('',sTot),cell(R2(c.bruto-c.guias-c.fees),sTot,M)]);
+ X.utils.book_append_sheet(wb,sheet(r2,[9,12,16,26,13,14,14,14,16,14,14,44,14]),'Órdenes entregadas');
  var r3=[['Orden','Tipo','De la orden','Fecha','Destino','Culpa','Guía','Se cobra'].map(function(t){return cell(t,sH)})];
- c.cams.forEach(function(x,i){var b=body(i),br=body(i,true);r3.push([cell('#'+num(x.o),b),cell(x.o.tipoOrden||'cambio',b),cell(x.orig?'#'+num(x.orig):'',b),cell(String(x.o.fecha||'').slice(0,10),b),cell(x.loc?'Tegucigalpa':'Nacional',b),cell({cliente:'Cliente',vendedor:'Vendedor',empacador:'Empacador'}[x.culpa],b),cell(x.guia,br,M),cell(-x.cargo,br,M)])});
+ c.cams.forEach(function(x,i){var b=body(i),br=body(i,true);r3.push([cell('#'+num(x.o),b),cell(x.o.tipoOrden||'cambio',b),cell(x.orig?'#'+num(x.orig):'',b),cell(String(x.o.fecha||'').slice(0,10),b),cell(dNom(x),b),cell({cliente:'Cliente',vendedor:'Vendedor',empacador:'Empacador'}[x.culpa],b),cell(x.guia,br,M),cell(-x.cargo,br,M)])});
  if(!c.cams.length)r3.push([cell('Sin cambios en estas fechas')]);X.utils.book_append_sheet(wb,sheet(r3,[9,14,14,12,13,12,12,12]),'Cambios');
- var r4=[['Orden','Fecha','Vendedor','Total','Estado'].map(function(t){return cell(t,sH)})];
- c.pend.forEach(function(x,i){var b=body(i),br=body(i,true);r4.push([cell('#'+num(x.o),b),cell(x.f,b),cell(vtag(x.o),b),cell(x.tot,br,M),cell((x.o.estadoEntrega||'pendiente').replace(/_/g,' '),b)])});
- if(!c.pend.length)r4.push([cell('Sin pendientes')]);X.utils.book_append_sheet(wb,sheet(r4,[9,12,28,14,20]),'Pendientes');
+ var r4=[['Orden','Fecha','Vendedor','Total','Estado','Se cobra al vendedor'].map(function(t){return cell(t,sH)})];
+ c.pend.concat(c.cancs).forEach(function(x,i){var b=body(i),br=body(i,true),cn=x.cobro!=null;r4.push([cell('#'+num(x.o),b),cell(x.f,b),cell(vtag(x.o),b),cell(x.tot,br,M),cell(cn?'Cancelada':estNom(x.o),b),cell(cn?-x.cobro:0,br,M)])});
+ if(!c.pend.length&&!c.cancs.length)r4.push([cell('Sin pendientes ni canceladas')]);X.utils.book_append_sheet(wb,sheet(r4,[9,12,28,14,16,20]),'Pendientes y canceladas');
  var name='Liquidacion_'+(ST.v&&ST.v.indexOf('n:')!==0?'#'+ST.v+'_':'')+ST.from+'_a_'+ST.to+'.xlsx';
  try{if(share){var buf=X.write(wb,{bookType:'xlsx',type:'array'}),f=new File([buf],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Liquidación '+per}).catch(function(){});return}
    alert('Tu navegador no permite compartir archivos; se descargará el Excel.')}
   X.writeFile(wb,name)}catch(e){alert('No se pudo crear el Excel: '+e.message)}}
-async function save(c){if(!c.ok.length&&!c.cams.length){alert('No hay nada que liquidar.');return}
+async function save(c){if(!c.ok.length&&!c.cams.length&&!c.cancs.length){alert('No hay nada que liquidar.');return}
  if(!confirm('¿Guardar la liquidación de '+vLabel()+' por '+L(c.pago)+'?\n\nLas órdenes entregadas quedan pagadas y no vuelven a salir. Las no entregadas pasan a la siguiente quincena.'))return;
- var d={periodo:fmtD(ST.from)+' al '+fmtD(ST.to),desde:ST.from,hasta:ST.to,vendedor:ST.v?vLabel():'',vendedorNumero:(ST.v&&ST.v.indexOf('n:')!==0)?ST.v:'',ordenIds:c.ok.map(function(x){return x.id}).concat(c.cams.map(function(x){return x.id})),queda:c.rest,pago:c.pago,bruto:c.bruto,guias:c.guias,fees:c.fees,cambios:c.camT,ajustes:c.adjT,pagoPct:CFG.pago,creado:new Date().toISOString(),por:(window.CURRENT_USER&&CURRENT_USER.nombre)||''};
+ var d={periodo:fmtD(ST.from)+' al '+fmtD(ST.to),desde:ST.from,hasta:ST.to,vendedor:ST.v?vLabel():'',vendedorNumero:(ST.v&&ST.v.indexOf('n:')!==0)?ST.v:'',ordenIds:c.ok.map(function(x){return x.id}).concat(c.cams.map(function(x){return x.id})).concat(c.cancs.map(function(x){return x.id})),cancelaciones:c.cancT,queda:c.rest,pago:c.pago,bruto:c.bruto,guias:c.guias,fees:c.fees,cambios:c.camT,ajustes:c.adjT,pagoPct:CFG.pago,creado:new Date().toISOString(),por:(window.CURRENT_USER&&CURRENT_USER.nombre)||''};
  try{await window.db.collection('liquidacionesVendedores').add(d);ST.saved.push(d);ST.adj=[];ST.ov={};alert('Liquidación guardada.');draw()}catch(e){alert('No se pudo guardar: '+e.message)}}
 window.kpLiqRender=render;
 })();
