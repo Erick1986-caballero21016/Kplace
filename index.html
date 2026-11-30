@@ -29113,28 +29113,76 @@ function wire(h,c){var q=function(x,f){Array.prototype.forEach.call(h.querySelec
  gi('kplXls').onclick=function(){xls(c,false)};gi('kplShare').onclick=function(){xls(c,true)};gi('kplPrint').onclick=function(){window.print()};var sv=gi('kplSave');if(sv)sv.onclick=function(){save(c)}}
 /* ---------- Excel con diseño ---------- */
 function xls(c,share){if(!window.XLSX){alert('No se cargó la librería de Excel. Revisa tu conexión e intenta otra vez.');return}
- var X=window.XLSX,M='"L. "#,##0.00',bd={style:'thin',color:{rgb:'D4D4D8'}},B={top:bd,bottom:bd,left:bd,right:bd};
- var sH={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'6D28D9'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:B};
- var sT={font:{bold:true,sz:16,color:{rgb:'4C1D95'}}},sK={font:{bold:true}},sTot={font:{bold:true},fill:{fgColor:{rgb:'EDE9FE'}},border:B},sPay={font:{bold:true,sz:14,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'16A34A'}},border:B};
+ var X=window.XLSX,NC=12,M='"L. "#,##0.00;[Red]-"L. "#,##0.00',PU='5B21B6',bd={style:'thin',color:{rgb:'D4D4D8'}},B={top:bd,bottom:bd,left:bd,right:bd};
+ var rows=[],merges=[],heights={},per=fmtD(ST.from)+' al '+fmtD(ST.to),vl=vLabel();
+ function fill(h){return {fgColor:{rgb:h}}}
  function cell(v,s,z){var o={v:v==null?'':v,t:typeof v==='number'?'n':'s'};if(s)o.s=s;if(z)o.z=z;return o}
- function body(i,right){return {border:B,fill:i%2?{fgColor:{rgb:'F5F3FF'}}:undefined,alignment:right?{horizontal:'right'}:{vertical:'center'}}}
- function sheet(rows,w,merge){var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=w.map(function(x){return{wch:x}});if(merge)ws['!merges']=merge;return ws}
- var per=fmtD(ST.from)+' al '+fmtD(ST.to),vl=vLabel(),wb=X.utils.book_new();
- var r1=[[cell('LIQUIDACIÓN A VENDEDOR',sT)],[cell('Vendedor',sK),cell(vl)],[cell('Periodo',sK),cell(per)],[cell('Generado',sK),cell(new Date().toLocaleString('es-HN'))],[],[cell('Concepto',sH),cell('Monto',sH)],
-  [cell('Ventas entregadas',{border:B}),cell(c.bruto,{border:B},M)],[cell('(−) Guías Boxful (nacional)',{border:B}),cell(-c.guiasN,{border:B},M)],[cell('(−) Envíos Tegucigalpa',{border:B}),cell(-c.enviosT,{border:B},M)],[cell('(−) Envíos Roatán',{border:B}),cell(-c.enviosR,{border:B},M)],[cell('(−) Cobros (contra entrega / link / POS)',{border:B}),cell(-c.fees,{border:B},M)],[cell('(−) Cambios por culpa del vendedor',{border:B}),cell(-c.camT,{border:B},M)],[cell('(−) Cobros por cancelaciones',{border:B}),cell(-c.cancT,{border:B},M)]];
- ST.adj.forEach(function(a){r1.push([cell('(±) '+a.nom,{border:B}),cell(a.calc||0,{border:B},M)])});
- r1.push([cell('QUEDA DE VENTAS',sTot),cell(c.rest,sTot,M)],[cell('PAGO AL VENDEDOR ('+CFG.pago+' %)',sPay),cell(c.pago,sPay,M)],[],[cell('Órdenes entregadas (pagadas)',sK),cell(c.ok.length)],[cell('Pendientes de entrega (pasan a la siguiente quincena)',sK),cell(c.pend.length)],[cell('Devoluciones, canceladas y no entregadas',sK),cell(c.cancs.length)],[cell('Cambios y devoluciones',sK),cell(c.cams.length)]);
- X.utils.book_append_sheet(wb,sheet(r1,[52,22],[{s:{r:0,c:0},e:{r:0,c:1}}]),'Resumen');
- var h2=['Orden','Fecha','Mes','Vendedor','Destino','Pago','Total','Guía Boxful','Envío Tegucigalpa','Envío Roatán','Cobro','Detalle del cobro','Queda'].map(function(t){return cell(t,sH)}),r2=[h2];
- c.ok.forEach(function(x,i){var b=body(i),br=body(i,true);r2.push([cell('#'+num(x.o),b),cell(x.f,b),cell(mesTxt(x.f),b),cell(vtag(x.o),b),cell(dNom(x),b),cell(pagoNom(x.o),b),cell(x.tot,br,M),cell(!x.loc&&dest(x.o)!=='roatan'?-x.guia:0,br,M),cell(x.loc?-x.guia:0,br,M),cell(dest(x.o)==='roatan'?-x.guia:0,br,M),cell(-x.fee,br,M),cell(x.txt,b),cell(x.neto,br,M)])});
- r2.push([cell('TOTAL',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell('',sTot),cell(c.bruto,sTot,M),cell(-c.guiasN,sTot,M),cell(-c.enviosT,sTot,M),cell(-c.enviosR,sTot,M),cell(-c.fees,sTot,M),cell('',sTot),cell(R2(c.bruto-c.guias-c.fees),sTot,M)]);
- X.utils.book_append_sheet(wb,sheet(r2,[9,12,16,26,13,14,14,14,16,14,14,44,14]),'Órdenes entregadas');
- var r3=[['Orden','Tipo','De la orden','Fecha','Destino','Culpa','Guía','Se cobra'].map(function(t){return cell(t,sH)})];
- c.cams.forEach(function(x,i){var b=body(i),br=body(i,true);r3.push([cell('#'+num(x.o),b),cell(x.o.tipoOrden||'cambio',b),cell(x.orig?'#'+num(x.orig):'',b),cell(String(x.o.fecha||'').slice(0,10),b),cell(dNom(x),b),cell({cliente:'Cliente',vendedor:'Vendedor',empacador:'Empacador'}[x.culpa],b),cell(x.guia,br,M),cell(-x.cargo,br,M)])});
- if(!c.cams.length)r3.push([cell('Sin cambios en estas fechas')]);X.utils.book_append_sheet(wb,sheet(r3,[9,14,14,12,13,12,12,12]),'Cambios');
- var r4=[['Orden','Fecha','Vendedor','Total','Estado','Se cobra al vendedor'].map(function(t){return cell(t,sH)})];
- c.pend.concat(c.cancs).forEach(function(x,i){var b=body(i),br=body(i,true),cn=x.cobro!=null;r4.push([cell('#'+num(x.o),b),cell(x.f,b),cell(vtag(x.o),b),cell(x.tot,br,M),cell(cn?kNom(x):estNom(x.o),b),cell(cn?-x.cobro:0,br,M)])});
- if(!c.pend.length&&!c.cancs.length)r4.push([cell('Sin pendientes ni canceladas')]);X.utils.book_append_sheet(wb,sheet(r4,[9,12,28,14,16,20]),'Pendientes y devoluciones');
+ function blank(s,n){var a=[];for(var i=0;i<n;i++)a.push(cell('',s));return a}
+ function push(a,mg,h){var r=rows.length;while(a.length<NC)a.push(cell(''));rows.push(a);(mg||[]).forEach(function(m){merges.push({s:{r:r,c:m[0]},e:{r:r,c:m[1]}})});if(h)heights[r]=h;return r}
+ var sBar=function(f){return {font:{bold:true,sz:12,color:{rgb:'FFFFFF'}},fill:fill(f),alignment:{vertical:'center'}}};
+ function bar(t,f){push([cell(t,sBar(f))].concat(blank(sBar(f),NC-1)),[[0,NC-1]],22)}
+ var sH={font:{bold:true,color:{rgb:'FFFFFF'}},fill:fill('6D28D9'),alignment:{horizontal:'center',vertical:'center',wrapText:true},border:B};
+ function body(i,right,hl){var o={border:B,alignment:right?{horizontal:'right',vertical:'center'}:{vertical:'center'}};if(hl)o.fill=fill('FEF08A');else if(i%2)o.fill=fill('F5F3FF');return o}
+ function pl(n,a,b){return n+' '+(n===1?a:b)}
+ function head(list,mg){push(list.map(function(t){return cell(t,sH)}),mg,30)}
+ function gap(){push([])}
+ function sumRow(lab,val,note,st,stN){var s0=st||{border:B},a=[cell(lab,s0)].concat(blank(s0,4));a.push(cell(val,s0,M));a.push(cell(note||'',stN||{border:B,font:{italic:true,color:{rgb:'6B7280'}}}));a=a.concat(blank({border:B},5));push(a,[[0,4],[6,11]],20)}
+ /* ---- Encabezado ---- */
+ push([cell('LIQUIDACIÓN A VENDEDOR',{font:{bold:true,sz:20,color:{rgb:'FFFFFF'}},fill:fill(PU),alignment:{vertical:'center'}})].concat(blank({fill:fill(PU)},NC-1)),[[0,NC-1]],38);
+ var sK={font:{bold:true,color:{rgb:'4C1D95'}}};
+ push([cell('Vendedor',sK),cell(vl,{font:{bold:true,sz:12}})],[[1,5]]);
+ push([cell('Periodo',sK),cell(per,{font:{bold:true,sz:12}})],[[1,5]]);
+ push([cell('Generado',sK),cell(new Date().toLocaleString('es-HN'),{font:{color:{rgb:'6B7280'}}})],[[1,5]]);
+ gap();
+ /* ---- Resumen ---- */
+ bar('RESUMEN: LO QUE SE SUMA Y LO QUE SE DESCUENTA','4C1D95');
+ head(['Concepto','','','','','Monto','Detalle'],[[0,4],[6,11]]);
+ var nLoc=c.ok.filter(function(x){return x.loc}).length,nRoa=c.ok.filter(function(x){return dest(x.o)==='roatan'}).length,nNac=c.ok.length-nLoc-nRoa;
+ sumRow('Ventas entregadas',c.bruto,pl(c.ok.length,'orden entregada','órdenes entregadas'));
+ sumRow('(−) Guías Boxful (nacional)',-c.guiasN,pl(nNac,'orden','órdenes'));
+ sumRow('(−) Envíos Tegucigalpa',-c.enviosT,pl(nLoc,'orden','órdenes')+' · tarifa L. '+CFG.local+' c/u');
+ sumRow('(−) Envíos Roatán',-c.enviosR,pl(nRoa,'orden','órdenes'));
+ sumRow('(−) Cobros: contra entrega, link de pago y POS',-c.fees,'Contra entrega '+CFG.ce+' % · Link '+CFG.link+' % · POS '+CFG.pos+' %');
+ sumRow('(−) Cambios por culpa del vendedor',-c.camT,pl(c.cams.filter(function(x){return x.cargo}).length,'cambio cobrado','cambios cobrados'));
+ sumRow('(−) Cobros por devoluciones, canceladas y no entregadas',-c.cancT,pl(c.cancs.filter(function(x){return x.cobro}).length,'orden cobrada','órdenes cobradas')+' · devolución Tegucigalpa L. '+CFG.devLocal);
+ ST.adj.forEach(function(a){sumRow((a.sg>0?'(+) ':'(−) ')+a.nom,a.calc||0,a.tipo==='pct'?a.val+' % sobre lo que queda':'Monto fijo')});
+ var sT={font:{bold:true,sz:12},fill:fill('EDE9FE'),border:B};
+ sumRow('QUEDA DE VENTAS',c.rest,'Base para calcular el pago',sT,sT);
+ var sP={font:{bold:true,sz:14,color:{rgb:'FFFFFF'}},fill:fill('16A34A'),border:B};
+ sumRow('PAGO AL VENDEDOR ('+CFG.pago+' %)',c.pago,CFG.pago+' % de '+L(c.rest),sP,sP);heights[rows.length-1]=26;
+ gap();
+ /* ---- Órdenes entregadas ---- */
+ bar('ÓRDENES ENTREGADAS ('+c.ok.length+') — SE PAGAN','16A34A');
+ head(['Orden','Fecha','Vendedor','Destino','Pago','Total','Guía Boxful','Envío Tegucigalpa','Envío Roatán','Cobro','Queda','Detalle del cobro']);
+ var months={};c.ok.forEach(function(x){months[x.f.slice(0,7)]=1});var multi=Object.keys(months).length>1,cm='',k=0;
+ c.ok.forEach(function(x){if(multi&&x.f.slice(0,7)!==cm){cm=x.f.slice(0,7);var sm={font:{bold:true,color:{rgb:'4C1D95'}},fill:fill('DDD6FE')};push([cell(mesTxt(x.f).toUpperCase(),sm)].concat(blank(sm,NC-1)),[[0,NC-1]])}
+  var ov=ST.ov[x.id]||{},hg=ov.guia!=null,hf=ov.fee!=null,b=body(k,false),br=body(k,true),ro=dest(x.o)==='roatan';k++;
+  push([cell('#'+num(x.o),b),cell(x.f,b),cell(vtag(x.o),b),cell(dNom(x),b),cell(pagoNom(x.o),b),cell(x.tot,br,M),
+   cell(!x.loc&&!ro?-x.guia:0,body(k-1,true,hg&&!x.loc&&!ro),M),cell(x.loc?-x.guia:0,body(k-1,true,hg&&x.loc),M),cell(ro?-x.guia:0,body(k-1,true,hg&&ro),M),
+   cell(-x.fee,body(k-1,true,hf),M),cell(x.neto,br,M),cell(x.txt+((hg||hf)?'  ✎ editado':''),b)])});
+ var sTot={font:{bold:true},fill:fill('EDE9FE'),border:B};
+ push([cell('TOTAL',sTot)].concat(blank(sTot,4)).concat([cell(c.bruto,sTot,M),cell(-c.guiasN,sTot,M),cell(-c.enviosT,sTot,M),cell(-c.enviosR,sTot,M),cell(-c.fees,sTot,M),cell(R2(c.bruto-c.guias-c.fees),sTot,M),cell('',sTot)]));
+ if(!c.ok.length)push([cell('Sin órdenes entregadas en estas fechas',{font:{italic:true,color:{rgb:'6B7280'}}})],[[0,NC-1]]);
+ gap();
+ /* ---- Pendientes, devoluciones y canceladas ---- */
+ var np=c.pend.concat(c.cancs);
+ bar('PENDIENTES, DEVOLUCIONES Y CANCELADAS ('+np.length+') — NO SE PAGAN AÚN','D97706');
+ head(['Orden','Fecha','Vendedor','Destino','Pago','Total','Estado','','Se cobra al vendedor','Detalle','',''],[[6,7],[9,11]]);
+ np.forEach(function(x,i){var b=body(i),br=body(i,true),cn=x.kind!=null,kd=x.o.kpDevolucion||{},det=!cn?'Pasa a la siguiente quincena':(x.kind==='dev'?((kd.motivo||'')+(kd.cobrado!=null?' · Cobrado '+L(kd.cobrado)+' · Devuelto '+L(kd.reembolsado||0)+' · Nos quedamos '+L(kd.retenido||0):'')):(x.o.motivoNoEntrega||(x.kind==='canc'?'Orden cancelada':'')));
+  var stc=!cn?{font:{bold:true,color:{rgb:'B45309'}},border:B,alignment:{horizontal:'center'},fill:fill('FEF3C7')}:x.kind==='dev'?{font:{bold:true,color:{rgb:'B91C1C'}},border:B,alignment:{horizontal:'center'},fill:fill('FEE2E2')}:x.kind==='noent'?{font:{bold:true,color:{rgb:'C2410C'}},border:B,alignment:{horizontal:'center'},fill:fill('FFEDD5')}:{font:{bold:true,color:{rgb:'52525B'}},border:B,alignment:{horizontal:'center'},fill:fill('E4E4E7')};
+  push([cell('#'+num(x.o),b),cell(x.f,b),cell(vtag(x.o),b),cell(dNom(x),b),cell(pagoNom(x.o),b),cell(x.tot,br,M),cell(cn?kNom(x):estNom(x.o),stc),cell('',stc),cell(cn?-x.cobro:0,br,M),cell(det,b),cell('',b),cell('',b)],[[6,7],[9,11]])});
+ if(!np.length)push([cell('Sin pendientes, devoluciones ni canceladas',{font:{italic:true,color:{rgb:'6B7280'}}})],[[0,NC-1]]);
+ gap();
+ /* ---- Cambios ---- */
+ bar('CAMBIOS Y DEVOLUCIONES DE PRODUCTO ('+c.cams.length+')','0E7490');
+ head(['Orden','Fecha','De la orden','Destino','Culpa','Guía','Se cobra',''],[[6,7]]);
+ c.cams.forEach(function(x,i){var b=body(i),br=body(i,true);push([cell('#'+num(x.o),b),cell(String(x.o.fecha||'').slice(0,10),b),cell(x.orig?'#'+num(x.orig):'',b),cell(dNom(x),b),cell({cliente:'Cliente',vendedor:'Vendedor',empacador:'Empacador'}[x.culpa],b),cell(x.guia,br,M),cell(-x.cargo,br,M),cell('',br)],[[6,7]])});
+ if(!c.cams.length)push([cell('Sin cambios en estas fechas',{font:{italic:true,color:{rgb:'6B7280'}}})],[[0,NC-1]]);
+ gap();
+ push([cell('Tarifas usadas: contra entrega '+CFG.ce+' % · link de pago '+CFG.link+' % · POS '+CFG.pos+' % · envío Tegucigalpa L. '+CFG.local+' · devolución Tegucigalpa L. '+CFG.devLocal+' · pago al vendedor '+CFG.pago+' %. Celdas amarillas = valor editado a mano.',{font:{italic:true,sz:9,color:{rgb:'6B7280'}},alignment:{wrapText:true,vertical:'top'}})],[[0,NC-1]],30);
+ var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=[9,12,26,13,14,14,14,16,14,14,14,46].map(function(w){return{wch:w}});ws['!merges']=merges;
+ ws['!rows']=rows.map(function(_,i){return heights[i]?{hpt:heights[i]}:{}});
+ var wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Liquidación');
  var name='Liquidacion_'+(ST.v&&ST.v.indexOf('n:')!==0?'#'+ST.v+'_':'')+ST.from+'_a_'+ST.to+'.xlsx';
  try{if(share){var buf=X.write(wb,{bookType:'xlsx',type:'array'}),f=new File([buf],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Liquidación '+per}).catch(function(){});return}
