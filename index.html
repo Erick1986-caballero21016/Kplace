@@ -29231,8 +29231,24 @@ window.kpCopiarReporteRastreo=function(ids){
   };
   var hoy='';
   try{hoy=new Date().toLocaleDateString('es-HN',{timeZone:'America/Tegucigalpa',day:'numeric',month:'short',year:'numeric'});}catch(e){hoy=(window.todayStr?todayStr():'');}
-  var texto='📦 Reporte de rastreo · '+hoy+'\n'+lista.length+(lista.length===1?' orden':' órdenes')+'\n\n'+
-    lista.map(function(o){return 'Orden #'+num(o)+' · Guía '+guia(o)+' · '+retraso(o)+' · '+empresa(o);}).join('\n');
+  /* Formato para WhatsApp: un bloque por orden (negrita en el número), la guía en su propia línea y una línea en blanco entre órdenes. */
+  var icono=function(t){
+    if(t==='Cancelada')return '❌';
+    if(t==='Devolución')return '↩️';
+    if(t==='Entregada')return '✅';
+    if(/^Sin retraso/.test(t))return '📦';
+    if(/^Sin fecha/.test(t))return '❔';
+    return '⏱️';
+  };
+  var bloque=function(o){
+    var t=retraso(o);
+    return '*Orden #'+num(o)+'*\n'+
+           '🔎 Guía: '+guia(o)+'\n'+
+           '🚚 Empresa: '+empresa(o)+'\n'+
+           icono(t)+' '+t;
+  };
+  var texto='📦 *Reporte de rastreo*\n'+hoy+' · '+lista.length+(lista.length===1?' orden':' órdenes')+'\n\n'+
+    lista.map(bloque).join('\n\n');
   var ok=function(){say('Reporte copiado: '+lista.length+(lista.length===1?' orden':' órdenes'));};
   var respaldo=function(){
     try{
