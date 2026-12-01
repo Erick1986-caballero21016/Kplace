@@ -19769,6 +19769,7 @@ if(typeof oldUpload==='function'&&!oldUpload.__kpLoading){
     }).join('');
     const selectedCount=envios.filter(o=>kpSel.has(o.id)).length;
     const selectedIds=JSON.stringify(ids).replace(/"/g,'&quot;');
+    const selIds=JSON.stringify(envios.filter(o=>kpSel.has(o.id)).map(o=>o.id)).replace(/"/g,'&quot;');
     const dateInput=`<div class="kp-filter-row"><label style="flex:1;min-width:125px;font-size:12px">Desde<input type="date" value="${escapeHtml(f.from||'')}" onchange="kpRastreoSetFilter('from',this.value)" style="display:block;width:100%;margin-top:5px"></label><label style="flex:1;min-width:125px;font-size:12px">Hasta<input type="date" value="${escapeHtml(f.to||'')}" onchange="kpRastreoSetFilter('to',this.value)" style="display:block;width:100%;margin-top:5px"></label></div>`;
     view.innerHTML=renderSearchBar()+`<div class="kp-dashboard-head"><div><div class="kp-kicker">Envíos nacionales</div><h2>Rastreo de pedidos</h2><p>Mira las pendientes y las entregadas, filtra por fecha y tipo de pago, y marca solo las guías que quieras descargar.</p></div><button class="btn" onclick="setTab('boxful')">← Envíos nacionales</button></div>
       <div class="kp-filter-panel"><div class="kp-filter-title">📦 Estado del envío</div><div class="kp-filter-grid"><button class="btn ${(f.estado||'all')==='all'?'primary':''}" onclick="kpRastreoSetEstado('all')">Todas (${all.length})</button><button class="btn ${f.estado==='pendientes'?'primary':''}" onclick="kpRastreoSetEstado('pendientes')">⏳ Pendientes (${nPend})</button><button class="btn ${f.estado==='entregadas'?'primary':''}" onclick="kpRastreoSetEstado('entregadas')">✅ Entregadas (${nEnt})</button><button class="btn ${f.estado==='devoluciones'?'primary':''}" onclick="kpRastreoSetEstado('devoluciones')">↩️ Devoluciones (${nDev})</button></div><div class="kp-filter-title" style="margin-top:16px">📅 Filtrar por fecha</div><div class="kp-filter-grid">
@@ -19777,7 +19778,7 @@ if(typeof oldUpload==='function'&&!oldUpload.__kpLoading){
         <button class="btn ${f.period==='all'?'primary':''}" onclick="kpRastreoSetPeriod('all')">Todas las fechas</button><button class="btn ${f.period==='custom'?'primary':''}" onclick="kpRastreoSetFilter('period','custom')">Rango personalizado</button>
       </div>${f.period==='custom'||f.period==='all'?dateInput:''}
       <div class="kp-filter-title" style="margin-top:16px">💵 Tipo de pago</div><div class="kp-filter-grid"><button class="btn ${f.pay==='all'?'primary':''}" onclick="kpRastreoSetFilter('pay','all')">Todas</button><button class="btn ${f.pay==='cod'?'primary':''}" onclick="kpRastreoSetFilter('pay','cod')">💵 Solo COD</button><button class="btn ${f.pay==='paid'?'primary':''}" onclick="kpRastreoSetFilter('pay','paid')">✅ Solo pagadas</button></div></div>
-      <div class="kp-panel" style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px"><div class="small">Guías: <b>${envios.length}</b> · COD por cobrar: <b>${kpMoneda()} ${totCod.toLocaleString('en-US',{minimumFractionDigits:2})}</b></div><div class="btnrow" style="margin:0;gap:8px"><button class="btn sm" onclick="kpSelTodas(${selectedIds})">Seleccionar todas las visibles</button>${selectedCount?`<button class="btn green sm" onclick="kpDescargarUnido()">📄 Unir PDF (${selectedCount})</button><button class="btn sm" onclick="kpSelLimpiar()">Limpiar selección</button>`:''}<button class="btn sm" onclick="kpRastreoSetPeriod('all')">Todas las fechas</button></div></div>
+      <div class="kp-panel" style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px"><div class="small">Guías: <b>${envios.length}</b> · COD por cobrar: <b>${kpMoneda()} ${totCod.toLocaleString('en-US',{minimumFractionDigits:2})}</b></div><div class="btnrow" style="margin:0;gap:8px"><button class="btn sm" onclick="kpSelTodas(${selectedIds})">Seleccionar todas las visibles</button><button class="btn primary sm" onclick="kpCopiarReporteRastreo(${selIds})">📋 Copiar reporte${selectedCount?` (${selectedCount})`:''}</button>${selectedCount?`<button class="btn green sm" onclick="kpDescargarUnido()">📄 Unir PDF (${selectedCount})</button><button class="btn sm" onclick="kpSelLimpiar()">Limpiar selección</button>`:''}<button class="btn sm" onclick="kpRastreoSetPeriod('all')">Todas las fechas</button></div></div>
       ${envios.length?rows:`<div class="empty">No hay guías que coincidan con estos filtros.</div>`}`;
     updateKPlaceNav();
   };
@@ -25809,7 +25810,7 @@ let previous='';setInterval(()=>{if(!who()||!dbReady()){if(previous){previous=''
 #kpf-panel .kpf-body{min-height:0!important;flex:1;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:90px}
 #kpf-panel header{align-items:center!important;gap:12px!important}
 #kpf-panel #kpf-close{order:-1;width:46px;height:46px;padding:0;font-size:24px;line-height:1}
-body:has(#kpf-overlay.kpf-open) #kpMikeFab,body:has(#kpf-overlay.kpf-open) #kpMikeCompact,body:has(#kpf-overlay.kpf-open) [id^=kpMike]{display:none!important}
+body:has(#kpf-overlay.kpf-open) #kpMikeFab,body:has(#kpf-overlay.kpf-open) #kpMikeCompact,body:has(#kpf-overlay.kpf-open) [id^=kpMike]:not(#kpMikePanel):not(#kpMikePanel *){display:none!important}
 #kpf-panel .kpf-fwrap{display:flex;flex-direction:column;gap:5px}#kpf-panel .kpf-fhelp{font-size:11.5px;line-height:1.35;color:#c1a6ff;min-height:30px}
 #kpf-panel .kpf-line{border:1px dashed #ffffff30;border-radius:14px;padding:10px;margin:10px 0}#kpf-panel .kpf-line h5{margin:0 0 6px;font-size:13px;color:#e4d8ff}
 #kpf-panel .kpf-hint{margin:2px 0 10px;font-size:13px;color:#cfd0e4}
@@ -25938,7 +25939,7 @@ const CSS=`#kpb-overlay{position:fixed;inset:0;z-index:100050;background:#0b0d1a
 .kpb-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.kpb-chip{border:1px solid #ffffff2a;background:#ffffff0d;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600}.kpb-chip.on{background:#6d4cd6;border-color:#9b82f5;color:#fff}
 .kpb-switch{display:flex!important;align-items:center;justify-content:space-between;gap:12px;background:#ffffff0d;border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px!important;color:#eceef8!important}.kpb-switch input{width:22px!important;height:22px;accent-color:#8b6cf0;flex:none}
 #kpb-back{width:46px;height:46px;padding:0!important;font-size:24px;line-height:1}
-body:has(#kpb-overlay.open) #kpMikeFab,body:has(#kpb-overlay.open) #kpMikeCompact,body:has(#kpb-overlay.open) [id^=kpMike]{display:none!important}`;
+body:has(#kpb-overlay.open) #kpMikeFab,body:has(#kpb-overlay.open) #kpMikeCompact,body:has(#kpb-overlay.open) [id^=kpMike]:not(#kpMikePanel):not(#kpMikePanel *){display:none!important}`;
 function ui(){if($('kpb-overlay'))return;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s);const o=document.createElement('div');o.id='kpb-overlay';o.innerHTML='<section id="kpb-panel" role="dialog" aria-modal="true" aria-label="Bloc de notas"><header><button id="kpb-back" type="button" aria-label="Abrir menú">☰</button><div class="kpb-brand"><span class="kpb-kicker">KPLACE · ORGANIZACIÓN</span><h2>📝 Bloc de notas</h2><span class="kpb-subtitle">Tus ideas, tareas y recordatorios</span></div></header><div class="kpb-shell"><aside id="kpb-groups"></aside><section class="kpb-workspace"><nav id="kpb-tabs"></nav><div id="kpb-body"></div></section></div></section>';document.body.appendChild(o);
 $('kpb-back').onclick=()=>{document.getElementById('menuBtn')?.click()};o.addEventListener('click',onClick);o.addEventListener('change',e=>{if(e.target.id==='kpb-n'){times=Number(e.target.value)||1;drawTimes()}});o.addEventListener('input',e=>{if(e.target.id==='kpb-q'){q=e.target.value;fill()}});o.addEventListener('mousedown',e=>{if(e.target===o)close()});o.addEventListener('click',e=>{if(!e.target.closest('.kpb-dd'))document.querySelectorAll('.kpb-dd.open').forEach(x=>x.classList.remove('open'))},true)}
 function open(){try{window.kpCloseOverlays&&kpCloseOverlays('bloc')}catch(e){}ui();start();$('kpb-overlay').classList.add('open');draw();try{window.closeKPlaceMenu?.()}catch(e){}}
@@ -26365,7 +26366,7 @@ const oldLoad=load;load=async function(){await oldLoad();if(active==='Compras')a
 #kpb-panel #kpb-formwrap{position:sticky;top:0}
 #kpb-panel #kpb-formwrap .kpb-card{margin-bottom:0!important}
 #kpb-panel .kpb-new{background:#ffb02033;color:#ffd27a}
-body:has(#kpb-overlay.open) #kpMikeFab,body:has(#kpb-overlay.open) #kpMikeCompact,body:has(#kpb-overlay.open) [id^=kpMike]{display:none!important}
+body:has(#kpb-overlay.open) #kpMikeFab,body:has(#kpb-overlay.open) #kpMikeCompact,body:has(#kpb-overlay.open) [id^=kpMike]:not(#kpMikePanel):not(#kpMikePanel *){display:none!important}
 @media(max-width:1000px){#kpb-panel .kpb-grid{grid-template-columns:minmax(0,1fr)}#kpb-panel #kpb-formwrap{position:static}#kpb-panel .kpb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:850px){
  #kpb-overlay{padding:0!important}
@@ -29022,11 +29023,11 @@ function quin(k){var d=new Date(),y=d.getFullYear(),m=d.getMonth();ST.qk=k;
  else if(k==='ant'){var a=d.getDate()>15?[new Date(y,m,1),new Date(y,m,15)]:[new Date(y,m-1,16),new Date(y,m,0)];ST.from=iso(a[0]);ST.to=iso(a[1])}
  else if(k==='mant'){ST.from=iso(new Date(y,m-1,1));ST.to=iso(new Date(y,m,0))}}
 function pagoNom(o){var m=String(o.metodoPago||'').toLowerCase();return m==='mitad'?'Pago dividido':m==='efectivo'?'Efectivo':m==='pos'?'POS':/link/.test(m)?'Link de pago':m==='transferencia'?'Transferencia':(m||'Sin método')}
-function feeFor(o,tot,loc){var parts=o.metodoPago==='mitad'?[{m:o.metodoPagoMitad1,a:N(o.montoMitad1)},{m:o.metodoPagoMitad2,a:N(o.montoMitad2)}]:[{m:o.metodoPago,a:tot}],fee=0,tx=[];
+function feeFor(o,tot,loc){var parts=o.metodoPago==='mitad'?[{m:o.metodoPagoMitad1,a:N(o.montoMitad1)},{m:o.metodoPagoMitad2,a:N(o.montoMitad2)}]:[{m:o.metodoPago,a:tot}],fee=0,tx=[],by={};
  parts.forEach(function(p){var m=String(p.m||'').toLowerCase(),a=p.a,k=null,pc=0;
   if(m==='efectivo'){if(!loc){k='Contra entrega Boxful';pc=CFG.ce}}else if(m==='pos'){k='POS';pc=CFG.pos}else if(/link/.test(m)){k='Link de pago';pc=CFG.link}
-  if(k&&a>0){var f=R2(a*pc/100);fee+=f;tx.push(k+' '+pc+'% de '+L(a))}else if(a>0&&m)tx.push((m==='efectivo'?'Efectivo local':m.charAt(0).toUpperCase()+m.slice(1))+' '+L(a)+' · sin cobro')});
- return{fee:R2(fee),txt:tx.join(' + ')||'Sin método de pago'}}
+  if(k&&a>0){var f=R2(a*pc/100);fee+=f;by[k]=R2((by[k]||0)+f);tx.push(k+' '+pc+'% de '+L(a))}else if(a>0&&m)tx.push((m==='efectivo'?'Efectivo local':m.charAt(0).toUpperCase()+m.slice(1))+' '+L(a)+' · sin cobro')});
+ return{fee:R2(fee),by:by,txt:tx.join(' + ')||'Sin método de pago'}}
 function calc(){var pid=paid(),rows=[],cams=[],cancs=[];
  (window.ORDERS||[]).forEach(function(o){if(!o||pid[String(o.id)])return;
   if(ST.v){if(ST.v.indexOf('n:')===0){if(vend(o)!==ST.v.slice(2)||uNum(o))return}else if(uNum(o)!==ST.v)return}
@@ -29041,11 +29042,15 @@ function calc(){var pid=paid(),rows=[],cams=[],cancs=[];
   if(!d&&(isDev(o)||o.estadoEntrega==='no_entregada'||o.estadoEntrega==='no_entregado')){var dv=isDev(o),dd=dv?toD(o.kpDevolucion&&o.kpDevolucion.fecha):'';if(dv&&f<ST.from)return;var on=ST.ov['x'+o.id]||{},ln=esLocal(o);cancs.push({kind:dv?'dev':'noent',o:o,id:String(o.id),f:f,loc:ln,tot:N(o.totalPedido||o.total),cobro:N(on.cobro),guiaRef:ln?CFG.local:N(o.boxfulSelectedQuotePrice)});return}
   if(f<ST.from&&d){var ed=entDate(o);if(!(ed&&ed>=ST.from&&ed<=ST.to))return;carried=true}
   var loc=esLocal(o),tot=N(o.totalPedido||o.total),ov=ST.ov[String(o.id)]||{},guia=ov.guia!=null?N(ov.guia):(loc?CFG.local:N(o.boxfulSelectedQuotePrice)),ff=feeFor(o,tot,loc),fee=ov.fee!=null?N(ov.fee):ff.fee;
-  rows.push({o:o,id:String(o.id),f:f,loc:loc,tot:tot,guia:guia,fee:fee,txt:ff.txt,neto:R2(tot-guia-fee),ent:d,carried:carried,viejo:f<ST.from})});
+  rows.push({o:o,id:String(o.id),f:f,loc:loc,tot:tot,guia:guia,fee:fee,txt:ff.txt,by:(ov.fee!=null?{'Ajustado a mano':fee}:ff.by),neto:R2(tot-guia-fee),ent:d,carried:carried,viejo:f<ST.from})});
  var ok=rows.filter(function(x){return x.ent}).sort(function(a,b){return a.f<b.f?-1:1}),pend=rows.filter(function(x){return!x.ent}).sort(function(a,b){return a.f<b.f?-1:1});
  var S=function(a,k){return a.reduce(function(t,x){return t+x[k]},0)},bruto=S(ok,'tot'),guias=S(ok,'guia'),fees=S(ok,'fee'),guiasN=S(ok.filter(function(x){return!x.loc&&dest(x.o)!=='roatan'}),'guia'),enviosR=S(ok.filter(function(x){return dest(x.o)==='roatan'}),'guia'),enviosT=S(ok.filter(function(x){return x.loc}),'guia'),camT=S(cams,'cargo'),cancT=S(cancs,'cobro'),adjT=0;
+ var feesBy={};ok.forEach(function(x){var b=x.by||{};Object.keys(b).forEach(function(k){feesBy[k]=R2((feesBy[k]||0)+b[k])})});
  ST.adj.forEach(function(a){var base=bruto-guias-fees-camT-cancT,v=a.tipo==='pct'?R2(base*N(a.val)/100):N(a.val);a.calc=a.sg*v;adjT+=a.calc});
- var rest=R2(bruto-guias-fees-camT-cancT+adjT);return{enviosR:enviosR,guiasN:guiasN,enviosT:enviosT,ok:ok,pend:pend,cancs:cancs,cancT:cancT,cams:cams,bruto:bruto,guias:guias,fees:fees,camT:camT,adjT:adjT,rest:rest,pago:R2(Math.max(0,rest)*CFG.pago/100),pendT:S(pend,'tot')}}
+ var rest=R2(bruto-guias-fees-camT-cancT+adjT);return{enviosR:enviosR,guiasN:guiasN,enviosT:enviosT,ok:ok,pend:pend,cancs:cancs,cancT:cancT,cams:cams,bruto:bruto,guias:guias,fees:fees,feesBy:feesBy,camT:camT,adjT:adjT,rest:rest,pago:R2(Math.max(0,rest)*CFG.pago/100),pendT:S(pend,'tot')}}
+function feesRows(c){var o=c.feesBy||{},pc={'POS':CFG.pos,'Link de pago':CFG.link,'Contra entrega Boxful':CFG.ce},ks=['POS','Link de pago','Contra entrega Boxful'],all=ks.concat(Object.keys(o).filter(function(k){return ks.indexOf(k)<0})),h='';
+ all.forEach(function(k){if(o[k])h+='<div class="rsub"><span>· '+E(k)+(pc[k]!=null?' ('+pc[k]+' %)':'')+'</span><span>'+L(o[k])+'</span></div>'});
+ return h||'<div class="rsub"><span>· Sin cobros: pagos por transferencia o efectivo local</span><span></span></div>'}
 function opts(a,sel){return a.map(function(x){return '<option value="'+E(x[0])+'"'+(String(x[0])===String(sel)?' selected':'')+'>'+E(x[1])+'</option>'}).join('')}
 function userOpts(sel){return opts([['','— elegir vendedor —']].concat(users().filter(function(u){return u.activo!==false&&u.numeroUsuario}).map(function(u){return [fn(u.numeroUsuario),'#'+fn(u.numeroUsuario)+' · '+u.nombre+' · '+uRole(u)]})),sel)}
 function orphanList(){if(!ST.v||ST.v.indexOf('n:')!==0)return[];var nm=ST.v.slice(2);return (window.ORDERS||[]).filter(function(o){return vend(o)===nm&&!uNum(o)})}
@@ -29091,7 +29096,7 @@ function draw(){var h=HOST;if(!h||!h.isConnected)return;var c=calc(),vs={},showV
  s+='<div class="panel"><div class="ph"><span>Pendientes, devoluciones y canceladas · '+np+'</span><small>no se pagan aún</small></div><div class="note">Las pendientes pasan a la siguiente quincena. Las devoluciones, canceladas y no entregadas no se pagan; en ellas puedes cobrarle algo al vendedor.</div>'+c.pend.map(function(x){return rowHtml(x,showV)}).join('')+c.cancs.map(function(x){return cancHtml(x,showV)}).join('')+(np?'':'<div class="empty">No hay pendientes ni canceladas.</div>')+'</div>';
  s+='<div class="panel"><div class="ph"><span>Cambios y devoluciones · '+c.cams.length+'</span></div><div class="note">Culpa del vendedor: se cobran las guías (ida y vuelta). Del cliente o del empacador: no se cobra.</div>'+c.cams.map(function(x){return '<details class="it" data-d="c'+x.id+'"'+(ST.open['c'+x.id]?' open':'')+'><summary class="sm"><div><div class="t1">#'+E(num(x.o))+' <span class="mut" style="font-weight:400">· '+E(x.o.tipoOrden||'cambio')+'</span></div><div class="t2">'+(x.orig?'De la orden #'+E(num(x.orig))+' · ':'')+fmtD(String(x.o.fecha||'').slice(0,10))+' · '+dNom(x)+' · Culpa: '+x.culpa+'</div></div><div class="rt">'+(x.cargo?'<div class="bad">− '+L(x.cargo)+'</div>':'<div class="mut">no se cobra</div>')+'</div></summary><div class="edit"><div class="g2"><div><label>¿De quién fue la culpa?</label><select data-k="'+x.id+'">'+opts([['cliente','Del cliente'],['vendedor','Del vendedor'],['empacador','Del empacador']],x.culpa)+'</select></div><div><label>Guía (L.)</label><input type="number" data-cg="'+x.id+'" value="'+x.guia+'"></div></div></div></details>'}).join('')+(c.cams.length?'':'<div class="empty">No hay cambios en estas fechas.</div>')+'</div>';
  s+='<div class="panel"><div class="ph"><span>Sumar o restar algo más</span></div>'+ST.adj.map(function(a,i){return '<div class="adj"><label style="margin-top:0">Concepto</label><input data-an="'+i+'" value="'+E(a.nom)+'"><div class="g2"><div><label>Sumar o restar</label><select data-as="'+i+'">'+opts([[1,'Sumar'],[-1,'Restar']],a.sg)+'</select></div><div><label>Tipo</label><select data-at="'+i+'">'+opts([['fijo','Monto en L.'],['pct','Porcentaje %']],a.tipo)+'</select></div></div><div class="g2"><div><label>Valor</label><input type="number" step="0.01" data-av="'+i+'" value="'+a.val+'"></div><div><label>&nbsp;</label><button class="b1 full" data-ad="'+i+'">Quitar ('+L(a.calc||0)+')</button></div></div></div>'}).join('')+'<div class="pb"><button class="b1 full" id="kplAdd">+ Agregar ajuste</button></div></div>';
- s+='<div class="panel"><div class="ph"><span>Resumen</span></div><div class="rec"><div><span>Ventas entregadas</span><span>'+L(c.bruto)+'</span></div><div><span>− Guías Boxful (nacional)</span><span>'+L(c.guiasN)+'</span></div><div><span>− Envíos Tegucigalpa</span><span>'+L(c.enviosT)+'</span></div><div><span>− Envíos Roatán</span><span>'+L(c.enviosR)+'</span></div><div><span>− Cobros (4.6 %)</span><span>'+L(c.fees)+'</span></div><div><span>− Cambios culpa del vendedor</span><span>'+L(c.camT)+'</span></div><div><span>− Cobros por cancelaciones</span><span>'+L(c.cancT)+'</span></div><div><span>± Ajustes</span><span>'+L(c.adjT)+'</span></div><div class="t"><span>Queda de ventas</span><span>'+L(c.rest)+'</span></div><div><span>Se paga el '+CFG.pago+' %</span><span class="pay">'+L(c.pago)+'</span></div></div></div>'
+ s+='<div class="panel"><div class="ph"><span>Resumen</span></div><div class="rec"><div><span>Ventas entregadas</span><span>'+L(c.bruto)+'</span></div><div><span>− Guías Boxful (nacional)</span><span>'+L(c.guiasN)+'</span></div><div><span>− Envíos Tegucigalpa</span><span>'+L(c.enviosT)+'</span></div><div><span>− Envíos Roatán</span><span>'+L(c.enviosR)+'</span></div><div><span>− Cobros</span><span>'+L(c.fees)+'</span></div>'+feesRows(c)+'<div><span>− Cambios culpa del vendedor</span><span>'+L(c.camT)+'</span></div><div><span>− Cobros por cancelaciones</span><span>'+L(c.cancT)+'</span></div><div><span>± Ajustes</span><span>'+L(c.adjT)+'</span></div><div class="t"><span>Queda de ventas</span><span>'+L(c.rest)+'</span></div><div><span>Se paga el '+CFG.pago+' %</span><span class="pay">'+L(c.pago)+'</span></div></div></div>'
  +'<button class="b1 full" id="kplPrint" style="margin-bottom:14px">🖨 Imprimir</button>'
  +'<div class="panel"><div class="ph"><span>Liquidaciones guardadas</span></div>'+(ST.saved.slice(-15).reverse().map(function(l){return '<div class="adj"><div style="display:flex;justify-content:space-between;font-weight:700"><span>'+E(l.periodo)+'</span><span class="ok">'+L(l.pago)+'</span></div><div class="t2">'+E(l.vendedor||'Todos')+' · '+(l.ordenIds||[]).length+' órdenes · quedó '+L(l.queda)+'</div></div>'}).join('')||'<div class="empty">Aún no hay liquidaciones guardadas.</div>')+'</div></div>';
  var sy=h.scrollTop;h.innerHTML=s;wire(h,c);h.scrollTop=sy}
@@ -29195,5 +29200,62 @@ async function save(c){if(!c.ok.length&&!c.cams.length&&!c.cancs.length){alert('
 window.kpLiqRender=render;
 })();
 </script>
+
+<script id="kp-rastreo-copiar-reporte">
+/* Rastreo → "Copiar reporte": copia, de las órdenes marcadas, número de orden, número de guía, días de retraso y paquetería. */
+window.kpCopiarReporteRastreo=function(ids){
+  var say=function(m){try{toast(m);}catch(e){alert(m);}};
+  ids=Array.isArray(ids)?ids:[];
+  var lista=ids.map(function(id){return (window.ORDERS||[]).find(function(o){return String(o.id)===String(id);});}).filter(Boolean);
+  if(!lista.length){say('Marca las órdenes que quieres copiar, o toca "Seleccionar todas las visibles".');return;}
+  var num=function(o){return String(window.kpNumeroOrdenSafe?kpNumeroOrdenSafe(o):String(o.id).slice(-8));};
+  var guia=function(o){
+    var g=String(o.boxfulShipmentNumber||o.boxfulGuideNumber||'').trim();
+    if(!g&&typeof kpBuscarGuia==='function'){try{g=String(kpBuscarGuia(o.boxfulShipment||{})||'').trim();}catch(e){}}
+    return g||'sin guía';
+  };
+  var empresa=function(o){try{return kpCourierName(o)||'Boxful';}catch(e){return 'Boxful';}};
+  var entregada=function(o){
+    if(kpNoRecibido(o))return false;
+    if(o.entregado===true)return true;
+    try{return typeof boxfulStatusText==='function'&&boxfulStatusText(o)==='Entregado';}catch(e){return false;}
+  };
+  var retraso=function(o){
+    if(kpEsCancelada(o))return 'Cancelada';
+    if(kpNoRecibido(o))return 'Devolución';
+    if(entregada(o))return 'Entregada';
+    var n=kpDiasRetraso(o);
+    if(n===null||n===undefined)return 'Sin fecha de envío';
+    if(n===0)return 'Sin retraso (enviada hoy)';
+    return n+(n===1?' día':' días')+' de retraso';
+  };
+  var hoy='';
+  try{hoy=new Date().toLocaleDateString('es-HN',{timeZone:'America/Tegucigalpa',day:'numeric',month:'short',year:'numeric'});}catch(e){hoy=(window.todayStr?todayStr():'');}
+  var texto='📦 Reporte de rastreo · '+hoy+'\n'+lista.length+(lista.length===1?' orden':' órdenes')+'\n\n'+
+    lista.map(function(o){return 'Orden #'+num(o)+' · Guía '+guia(o)+' · '+retraso(o)+' · '+empresa(o);}).join('\n');
+  var ok=function(){say('Reporte copiado: '+lista.length+(lista.length===1?' orden':' órdenes'));};
+  var respaldo=function(){
+    try{
+      var ta=document.createElement('textarea');ta.value=texto;ta.setAttribute('readonly','');
+      ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.appendChild(ta);ta.focus();ta.select();
+      try{ta.setSelectionRange(0,texto.length);}catch(e){}
+      var bien=document.execCommand('copy');document.body.removeChild(ta);
+      if(bien)ok();else say('No se pudo copiar. Intenta de nuevo.');
+    }catch(e){say('No se pudo copiar. Intenta de nuevo.');}
+  };
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(texto).then(ok).catch(respaldo);else respaldo();
+};
+</script>
+
+<style id="kp-capas-paneles">
+/* Finanzas (99990) y Bloc (100050) se quedan abiertos al abrir el menú; estos paneles ahora se ven ENCIMA de ellos. */
+html body #kpMikePanel{z-index:100300!important}
+html body #kpBellPanel,html body #kpNW,html body .kpnw{z-index:100310!important}
+html body #kpd-overlay{z-index:100320!important}
+/* Liquidación: líneas del desglose de cobros */
+.rec .rsub span:first-child{padding-left:16px;font-size:.92em;opacity:.8}
+.rec .rsub span:last-child{font-size:.92em;opacity:.85}
+</style>
 </body>
 </html>
