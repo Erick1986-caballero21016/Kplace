@@ -14177,7 +14177,19 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
   function sizeOf(p){var t=p&&(p.tamano||p.talla||'');return hasC(t)?String(t):'';}
   function needsColor(cat,mod){return (window.INVENTARIO||[]).some(function(i){return i&&norm(i.categoria)===norm(cat)&&norm(i.modelo||'')===norm(mod||'')&&hasC(i.colorEn);});}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function bulkPhotos(){
+    if(window.__kpBulk||typeof db==='undefined')return;window.__kpBulk=1;
+    TO(db.collection('config').get(),8000).then(function(snap){
+      snap.forEach(function(d){
+        if(d.id.indexOf('fotoprod_')!==0)return;
+        var k=d.id.slice(9),v=d.data()||{};
+        mem[k]=v.foto||null; if(v.pub){pub[k]=v.pub;}
+      });
+      persistPub();persist();refresh();
+    }).catch(function(){window.__kpBulk=0;});
+  }
   function fetchKey(k){
+    bulkPhotos();
     if(k in mem||loading[k]||typeof db==='undefined')return;
     loading[k]=1;
     TO(db.collection('config').doc('fotoprod_'+k).get(),6000).then(function(s){
@@ -14210,6 +14222,7 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
     }); }catch(e){}
     try{ fillInvBox(); }catch(e){}
     try{ refreshRowThumbs(); }catch(e){}
+    try{ if(window.kpRefreshOrderPhotos)kpRefreshOrderPhotos(); }catch(e){}
   }
   /* Miniatura dentro de cada producto de la orden */
   var origRow=window.productRowHtml;
@@ -17963,6 +17976,16 @@ function colorTxt(p){
   if(en&&es&&en.toLowerCase()!==es.toLowerCase())return en+' ('+es+')';
   return en||es;
 }
+window.kpRefreshOrderPhotos=function(){
+  var sp=document.querySelectorAll('.kpo-nophoto[data-oid]');if(!sp.length)return;
+  var list=window.ORDERS||[];
+  sp.forEach(function(el){
+    var o=list.find(function(x){return String(x.id)===el.getAttribute('data-oid');});if(!o)return;
+    var p=(o.productos||[])[+el.getAttribute('data-pi')];if(!p)return;
+    var u=null;try{u=window.kpGetProductPhoto&&kpGetProductPhoto(p)}catch(e){}
+    if(u){var img=document.createElement('img');img.className='kpo-ph';img.src=u;img.onclick=function(){verFoto(this.src)};el.replaceWith(img);}
+  });
+};
 var prevCard=window.orderCard;
 if(typeof prevCard==='function'){
   window.orderCard=function(o){
@@ -17971,12 +17994,12 @@ if(typeof prevCard==='function'){
       var prods=(o&&o.productos)||[];
       h=h.replace(/<div class="kpo-photos">[\s\S]*?<\/div>/,'');
       if(!prods.length)return h;
-      var rows=prods.slice(0,4).map(function(p){
+      var rows=prods.slice(0,4).map(function(p,pi){
         var cat=p.categoria==='__custom__'?(p.categoriaManual||'Personalizado'):(p.categoria||'');
         var rest=[(p.modelo&&p.modelo!==p.categoria)?p.modelo:'',p.tamano||'',colorTxt(p)].filter(Boolean).join(' · ');
         var q=Number(p.cantidad)>1?' ×'+p.cantidad:'';
         var u=null;try{u=window.kpGetProductPhoto&&kpGetProductPhoto(p)}catch(e){}
-        var img=u?'<img class="kpo-ph" src="'+esc(u)+'" onclick="verFoto(this.src)">':'<span class="kpo-nophoto">📦</span>';
+        var img=u?'<img class="kpo-ph" src="'+esc(u)+'" onclick="verFoto(this.src)">':'<span class="kpo-nophoto" data-oid="'+esc(String(o.id))+'" data-pi="'+pi+'">📦</span>';
         return '<div class="kpo-r">'+img+'<div class="kpo-l"><b>'+esc(cat)+'</b>'+(rest?' · '+esc(rest):'')+esc(q)+'</div></div>';
       }).join('');
       if(prods.length>4)rows+='<div class="kpo-more">+'+(prods.length-4)+' más</div>';
@@ -29012,7 +29035,7 @@ function canc(o){return o.estadoEntrega==='cancelada'||o.cancelada===true||/canc
 function isDev(o){return !!(o&&((o.kpDevolucion&&o.kpDevolucion.tipo==='no_recibido')||o.kpDevolucionNoRecibida===true))}
 function kNom(x){return x.kind==='dev'?'Devolución':x.kind==='noent'?'No entregada':'Cancelada'}
 function estNom(o){var e=String(o.estadoEntrega||'pendiente');return e==='no_entregada'||e==='no_entregado'?'No entregada':'Pendiente'}
-function entDate(o){var v=o.entregadoAt;if(!v)return '';try{if(v.toDate)v=v.toDate();else if(v.seconds)v=new Date(v.seconds*1000);else v=new Date(v);return isNaN(v)?'':iso(v)}catch(e){return ''}}
+function entDate(o){var v=o.entregadoAt;if(!v){var ef=String(o.entregadoFecha||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(ef)?ef:'';}try{if(v.toDate)v=v.toDate();else if(v.seconds)v=new Date(v.seconds*1000);else v=new Date(v);return isNaN(v)?'':iso(v)}catch(e){return ''}}
 function esCambio(o){return o.tipoOrden==='cambio'||o.tipoOrden==='devolucion'||o.tipoOrden==='remplazo'||o.kpTipoIncidencia==='cambio'}
 function dest(o){var t=o.tipoEntrega==='programada'?(o.programadaTipo||''):o.tipoEntrega;return t==='tegucigalpa'?'tegu':t==='roatan'?'roatan':'nac'}
 function esLocal(o){return dest(o)==='tegu'}
@@ -29027,7 +29050,13 @@ function uById(k){return users().find(function(x){return x.numeroUsuario&&fn(x.n
 function vtag(o){var n=uNum(o);return vend(o)+(n?' · #'+n:'')}
 function vLabel(){if(!ST.v)return 'Todos los vendedores';if(ST.v.indexOf('n:')===0)return ST.v.slice(2);var u=uById(ST.v);return (u?u.nombre:'')+' · #'+ST.v}
 function CANRE(){var u=window.CURRENT_USER;return !!(u&&(u.esAdmin||u.esEncargadoEnvios))}
-function paid(){var s={};ST.saved.forEach(function(l){(l.ordenIds||[]).forEach(function(i){s[i]=1})});return s}
+function paid(){var s={},byId={};(window.ORDERS||[]).forEach(function(o){if(o)byId[String(o.id)]=o});
+ ST.saved.forEach(function(l){var h=String(l.hasta||'');(l.ordenIds||[]).forEach(function(i){var o=byId[String(i)];
+  /* Una orden no entregada en esa liquidación (y que no fue cancelada, devuelta ni cambio) NO quedó pagada: sigue pendiente. */
+  if(o&&o.entregado!==true&&!canc(o)&&!isDev(o)&&!esCambio(o))return;
+  /* Si se entregó después de esa quincena, tampoco se pagó ahí: le toca la siguiente. */
+  if(o&&o.entregado===true&&h){var ed=entDate(o);if(ed&&ed>h)return;}
+  s[i]=1})});return s}
 function quin(k){var d=new Date(),y=d.getFullYear(),m=d.getMonth();ST.qk=k;
  if(k==='mes'){ST.from=iso(new Date(y,m,1));ST.to=iso(new Date(y,m+1,0))}else if(k==='1'){ST.from=iso(new Date(y,m,1));ST.to=iso(new Date(y,m,15))}
  else if(k==='2'){ST.from=iso(new Date(y,m,16));ST.to=iso(new Date(y,m+1,0))}
@@ -29206,7 +29235,7 @@ function xls(c,share){if(!window.XLSX){alert('No se cargó la librería de Excel
   X.writeFile(wb,name)}catch(e){alert('No se pudo crear el Excel: '+e.message)}}
 async function save(c){if(!c.ok.length&&!c.cams.length&&!c.cancs.length){alert('No hay nada que liquidar.');return}
  if(!confirm('¿Guardar la liquidación de '+vLabel()+' por '+L(c.pago)+'?\n\nLas órdenes entregadas quedan pagadas y no vuelven a salir. Las no entregadas pasan a la siguiente quincena.'))return;
- var d={periodo:fmtD(ST.from)+' al '+fmtD(ST.to),desde:ST.from,hasta:ST.to,vendedor:ST.v?vLabel():'',vendedorNumero:(ST.v&&ST.v.indexOf('n:')!==0)?ST.v:'',ordenIds:c.ok.map(function(x){return x.id}).concat(c.cams.map(function(x){return x.id})).concat(c.cancs.map(function(x){return x.id})),cancelaciones:c.cancT,queda:c.rest,pago:c.pago,bruto:c.bruto,guias:c.guias,fees:c.fees,cambios:c.camT,ajustes:c.adjT,pagoPct:CFG.pago,creado:new Date().toISOString(),por:(window.CURRENT_USER&&CURRENT_USER.nombre)||''};
+ var d={periodo:fmtD(ST.from)+' al '+fmtD(ST.to),desde:ST.from,hasta:ST.to,vendedor:ST.v?vLabel():'',vendedorNumero:(ST.v&&ST.v.indexOf('n:')!==0)?ST.v:'',ordenIds:c.ok.map(function(x){return x.id}).concat(c.cams.map(function(x){return x.id})).concat(c.cancs.filter(function(x){return x.kind!=='noent'}).map(function(x){return x.id})),cancelaciones:c.cancT,queda:c.rest,pago:c.pago,bruto:c.bruto,guias:c.guias,fees:c.fees,cambios:c.camT,ajustes:c.adjT,pagoPct:CFG.pago,creado:new Date().toISOString(),por:(window.CURRENT_USER&&CURRENT_USER.nombre)||''};
  try{await window.db.collection('liquidacionesVendedores').add(d);ST.saved.push(d);ST.adj=[];ST.ov={};alert('Liquidación guardada.');draw()}catch(e){alert('No se pudo guardar: '+e.message)}}
 window.kpLiqRender=render;
 })();
