@@ -29215,7 +29215,7 @@ function draw(){var h=HOST;if(!h||!h.isConnected)return;var c=calc(),vs={},showV
  s+='<div class="panel"><div class="ph"><span>Sumar o restar algo más</span></div>'+ST.adj.map(function(a,i){return '<div class="adj"><label style="margin-top:0">Concepto</label><input data-an="'+i+'" value="'+E(a.nom)+'"><div class="g2"><div><label>Sumar o restar</label><select data-as="'+i+'">'+opts([[1,'Sumar'],[-1,'Restar']],a.sg)+'</select></div><div><label>Tipo</label><select data-at="'+i+'">'+opts([['fijo','Monto en L.'],['pct','Porcentaje %']],a.tipo)+'</select></div></div><div class="g2"><div><label>Valor</label><input type="number" step="0.01" data-av="'+i+'" value="'+a.val+'"></div><div><label>&nbsp;</label><button class="b1 full" data-ad="'+i+'">Quitar ('+L(a.calc||0)+')</button></div></div></div>'}).join('')+'<div class="pb"><button class="b1 full" id="kplAdd">+ Agregar ajuste</button></div></div>';
  s+='<div class="panel"><div class="ph"><span>Resumen</span></div><div class="rec"><div><span>Ventas entregadas</span><span>'+L(c.bruto)+'</span></div><div><span>− Guías Boxful (nacional)</span><span>'+L(c.guiasN)+'</span></div><div><span>− Envíos Tegucigalpa</span><span>'+L(c.enviosT)+'</span></div><div><span>− Envíos Roatán</span><span>'+L(c.enviosR)+'</span></div><div><span>− Cobros</span><span>'+L(c.fees)+'</span></div>'+feesRows(c)+'<div><span>− Cambios culpa del vendedor</span><span>'+L(c.camT)+'</span></div><div><span>− Cobros por cancelaciones</span><span>'+L(c.cancT)+'</span></div><div><span>± Ajustes</span><span>'+L(c.adjT)+'</span></div><div class="t"><span>Queda de ventas</span><span>'+L(c.rest)+'</span></div><div><span>Se paga el '+CFG.pago+' %</span><span class="pay">'+L(c.pago)+'</span></div></div></div>'
  +'<button class="b1 full" id="kplPrint" style="margin-bottom:14px">🖨 Imprimir</button>'
- +'<div class="panel"><div class="ph"><span>Liquidaciones guardadas</span></div>'+(ST.saved.slice(-15).reverse().map(function(l){return '<div class="adj"><div style="display:flex;justify-content:space-between;font-weight:700"><span>'+E(l.periodo)+'</span><span class="ok">'+L(l.pago)+'</span></div><div class="t2">'+E(l.vendedor||'Todos')+' · '+(l.ordenIds||[]).length+' órdenes · quedó '+L(l.queda)+'</div></div>'}).join('')||'<div class="empty">Aún no hay liquidaciones guardadas.</div>')+'</div></div>';
+ +kpPendientesQuincena(c)+'<div class="panel"><div class="ph"><span>Liquidaciones guardadas</span></div>'+(ST.saved.slice(-15).reverse().map(function(l){return '<div class="adj"><div style="display:flex;justify-content:space-between;font-weight:700"><span>'+E(l.periodo)+'</span><span class="ok">'+L(l.pago)+'</span></div><div class="t2">'+E(l.vendedor||'Todos')+' · '+(l.ordenIds||[]).length+' órdenes · quedó '+L(l.queda)+'</div>'+kpDetalleLiq(l.ordenIds||[])+'</div>'}).join('')||'<div class="empty">Aún no hay liquidaciones guardadas.</div>')+'</div></div>';
  var sy=h.scrollTop;h.innerHTML=s;wire(h,c);h.scrollTop=sy}
 function wire(h,c){var q=function(x,f){Array.prototype.forEach.call(h.querySelectorAll(x),f)},O=function(k){return ST.ov[k]=ST.ov[k]||{}},gi=function(i){return h.querySelector('#'+i)};
  gi('kplFrom').onchange=function(){if(this.value){ST.from=this.value;ST.qk='';if(ST.to<ST.from)ST.to=ST.from;draw()}};gi('kplTo').onchange=function(){if(this.value){ST.to=this.value;ST.qk='';if(ST.to<ST.from)ST.from=ST.to;draw()}};
@@ -29390,5 +29390,28 @@ html body #kpd-overlay{z-index:100320!important}
 .rec .rsub span:first-child{padding-left:16px;font-size:.92em;opacity:.8}
 .rec .rsub span:last-child{font-size:.92em;opacity:.85}
 </style>
+<script id="kp-liq-detalle">
+window.kpLiqNombre=function(o){return String((o&&o.cliente)||'Cliente').replace(/[<>&]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});};
+window.kpLiqNumero=function(o,fallback){try{if(window.kpNumeroOrdenSafe)return kpNumeroOrdenSafe(o);}catch(e){}return fallback;};
+window.kpDetalleLiq=function(ids){
+  var list=window.ORDERS||[];
+  var rows=(ids||[]).map(function(id){
+    var o=list.find(function(x){return String(x.id)===String(id);});
+    if(!o)return '<div class="t2" style="display:flex;justify-content:space-between;padding:3px 0"><span>#'+id+' · orden no disponible</span><span></span></div>';
+    var total=Number(o.totalPedido||o.total||0);
+    return '<div class="t2" style="display:flex;justify-content:space-between;padding:3px 0"><span>#'+kpLiqNumero(o,o.id)+' · '+kpLiqNombre(o)+'</span><span>L. '+total.toFixed(2)+'</span></div>';
+  }).join('');
+  return '<details style="margin-top:6px"><summary class="t2" style="cursor:pointer;color:#a78bfa">Ver órdenes pagadas ('+((ids||[]).length)+')</summary><div style="margin-top:4px">'+(rows||'<div class="t2">Sin órdenes</div>')+'</div></details>';
+};
+window.kpPendientesQuincena=function(c){
+  var pend=((c&&c.cancs)||[]).filter(function(x){return x.kind==='noent';});
+  if(!pend.length)return '<div class="panel"><div class="ph"><span>Pendientes de esta quincena</span></div><div class="empty">No hay órdenes pendientes en esta quincena.</div></div>';
+  var rows=pend.map(function(x){
+    var o=x.o||{};
+    return '<div class="adj"><div style="display:flex;justify-content:space-between;font-weight:600"><span>#'+kpLiqNumero(o,x.id)+' · '+kpLiqNombre(o)+'</span><span style="color:#f5b84b">L. '+Number(x.tot||0).toFixed(2)+'</span></div><div class="t2">Pendiente · no entregada en esta quincena, pasa a la siguiente</div></div>';
+  }).join('');
+  return '<div class="panel"><div class="ph"><span>Pendientes de esta quincena · '+pend.length+'</span></div>'+rows+'</div>';
+};
+</script>
 </body>
 </html>
