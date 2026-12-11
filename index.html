@@ -29497,7 +29497,17 @@ window.kpPendientesQuincena=function(c){
     o.innerHTML='<div style="width:64px;height:64px;border-radius:50%;background:conic-gradient(from 0deg,#a78bfa,#d8c8ff,transparent 60%,#a78bfa);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));animation:kpSpin 1s linear infinite"></div><div style="font:500 12.5px system-ui,sans-serif;color:#7a7290">Sincronizando órdenes y fotos…</div>';
     document.body.appendChild(o);
   }
+  function showHeaderSync(){
+    if(document.getElementById('kpSyncHdr'))return;
+    var st=document.createElement('style');st.id='kpSyncHdrCss';
+    st.textContent='@keyframes kpSpin{to{transform:rotate(360deg)}}';
+    document.head.appendChild(st);
+    var o=document.createElement('div');o.id='kpSyncHdr';o.title='Sincronizando fotos';
+    o.style.cssText='position:fixed;top:24px;right:94px;width:24px;height:24px;border-radius:50%;z-index:9999;background:conic-gradient(from 0deg,#a78bfa,#d8c8ff,transparent 60%,#a78bfa);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:kpSpin .9s linear infinite;pointer-events:none';
+    document.body.appendChild(o);
+  }
   function hideSync(){
+    var h=document.getElementById('kpSyncHdr');if(h&&h.parentNode)h.parentNode.removeChild(h);
     var o=document.getElementById('kpSyncOv');if(!o)return;
     o.style.opacity='0';setTimeout(function(){if(o.parentNode)o.parentNode.removeChild(o);},380);
   }
@@ -29505,7 +29515,7 @@ window.kpPendientesQuincena=function(c){
   function arm(){
     if(typeof window.render!=='function'||window.__kpGateArmed)return;
     window.__kpGateArmed=true;
-    if(!readyNow())showSync();
+    if(!readyNow())showHeaderSync();
     var base=window.render;
     window.render=function(){
       window.__kpRenderCalls=(window.__kpRenderCalls||0)+1;
@@ -29517,11 +29527,12 @@ window.kpPendientesQuincena=function(c){
     };
     var started=false;
     var poll=setInterval(function(){
-      if(!started&&window.__kpPhotosReady&&window.__kpPendingRender){
+      if(!started&&window.__kpPhotosReady){
         started=true;
-        preloadCurrent().then(function(){window.__kpImgsReady=true;flush();preloadRest();});
+        preloadCurrent().then(function(){window.__kpImgsReady=true;preloadRest();flush();});
       }
-      if(readyNow())clearInterval(poll);
+      if(window.__kpPhotosTimedOut)hideSync();
+      if(readyNow()){hideSync();clearInterval(poll);}
     },60);
   }
   var t=setInterval(function(){if(typeof window.render==='function'){clearInterval(t);arm();}},30);
