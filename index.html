@@ -29487,10 +29487,25 @@ window.kpPendientesQuincena=function(c){
     nuevo.__kpCat=1;window.updateProduct=nuevo;return true;
   }
   var hk=setInterval(function(){if(hookCategoria())clearInterval(hk);},200);
-  function flush(){window.__kpGateDone=true;var f=window.__kpPendingRender;window.__kpPendingRender=null;if(f)f();}
+  function showSync(){
+    if(document.getElementById('kpSyncOv'))return;
+    var st=document.createElement('style');
+    st.textContent='@keyframes kpSpin{to{transform:rotate(360deg)}}';
+    document.head.appendChild(st);
+    var o=document.createElement('div');o.id='kpSyncOv';
+    o.style.cssText='position:fixed;inset:0;z-index:99998;background:#0b0a10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s ease';
+    o.innerHTML='<div style="width:64px;height:64px;border-radius:50%;background:conic-gradient(from 0deg,#a78bfa,#d8c8ff,transparent 60%,#a78bfa);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));animation:kpSpin 1s linear infinite"></div><div style="font:500 12.5px system-ui,sans-serif;color:#7a7290">Sincronizando órdenes y fotos…</div>';
+    document.body.appendChild(o);
+  }
+  function hideSync(){
+    var o=document.getElementById('kpSyncOv');if(!o)return;
+    o.style.opacity='0';setTimeout(function(){if(o.parentNode)o.parentNode.removeChild(o);},380);
+  }
+  function flush(){window.__kpGateDone=true;hideSync();var f=window.__kpPendingRender;window.__kpPendingRender=null;if(f)f();}
   function arm(){
     if(typeof window.render!=='function'||window.__kpGateArmed)return;
     window.__kpGateArmed=true;
+    if(!readyNow())showSync();
     var base=window.render;
     window.render=function(){
       window.__kpRenderCalls=(window.__kpRenderCalls||0)+1;
