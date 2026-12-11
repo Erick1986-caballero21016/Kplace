@@ -14256,13 +14256,18 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function bulkPhotos(){
     if(window.__kpBulk||typeof db==='undefined')return;window.__kpBulk=1;
-    TO(db.collection('config').get(),8000).then(function(snap){
+    window.kpWarmPhotos=bulkPhotos;
+    var FP=firebase.firestore.FieldPath.documentId();
+    TO(db.collection('config').where(FP,'>=','fotoprod_').where(FP,'<','fotoprod_\uf8ff').get(),8000).then(function(snap){
       snap.forEach(function(d){
         if(d.id.indexOf('fotoprod_')!==0)return;
         var k=d.id.slice(9),v=d.data()||{};
         mem[k]=v.foto||null; if(v.pub){pub[k]=v.pub;}
       });
+      window.__kpPhotosReady=true;
       persistPub();persist();refresh();
+      /* Las fotos llegaron: se vuelve a dibujar la vista una vez para que todas las tarjetas las muestren. */
+      try{if(typeof window.render==='function')window.render();}catch(e){}
     }).catch(function(){window.__kpBulk=0;});
   }
   function fetchKey(k){
@@ -29131,8 +29136,6 @@ function paid(){var s={},byId={};(window.ORDERS||[]).forEach(function(o){if(o)by
  ST.saved.forEach(function(l){var h=String(l.hasta||'');(l.ordenIds||[]).forEach(function(i){var o=byId[String(i)];
   /* Una orden no entregada en esa liquidación (y que no fue cancelada, devuelta ni cambio) NO quedó pagada: sigue pendiente. */
   if(o&&o.entregado!==true&&!canc(o)&&!isDev(o)&&!esCambio(o))return;
-  /* Si se entregó después de esa quincena, tampoco se pagó ahí: le toca la siguiente. */
-  if(o&&o.entregado===true&&h){var ed=entDate(o);if(ed&&ed>h)return;}
   s[i]=1})});return s}
 function quin(k){var d=new Date(),y=d.getFullYear(),m=d.getMonth();ST.qk=k;
  if(k==='mes'){ST.from=iso(new Date(y,m,1));ST.to=iso(new Date(y,m+1,0))}else if(k==='1'){ST.from=iso(new Date(y,m,1));ST.to=iso(new Date(y,m,15))}
@@ -29412,6 +29415,37 @@ window.kpPendientesQuincena=function(c){
   }).join('');
   return '<div class="panel"><div class="ph"><span>Pendientes de esta quincena · '+pend.length+'</span></div>'+rows+'</div>';
 };
+</script>
+<script id="kp-photo-gate">
+/* Las órdenes y el formulario esperan las fotos para dibujarse con ellas (máximo 1.5 s). */
+(function(){
+  var lastRender=null;
+  function arm(){
+    if(typeof window.render!=='function'||window.__kpGateArmed)return;
+    window.__kpGateArmed=true;
+    var base=window.render;
+    window.render=function(){
+      if(window.__kpPhotosReady||window.__kpPhotosTimedOut)return base.apply(this,arguments);
+      var self=this,args=arguments;
+      window.__kpPendingRender=function(){return base.apply(self,args);};
+      if(typeof window.kpWarmPhotos==='function')window.kpWarmPhotos();
+      if(!window.__kpGateTimer)window.__kpGateTimer=setTimeout(function(){
+        window.__kpPhotosTimedOut=true;
+        var f=window.__kpPendingRender;window.__kpPendingRender=null;
+        if(f)f();
+      },1500);
+    };
+    /* Cuando las fotos llegan, se dibuja lo que estaba pendiente */
+    var poll=setInterval(function(){
+      if(window.__kpPhotosReady||window.__kpPhotosTimedOut){
+        clearInterval(poll);
+        if(window.__kpPendingRender){var f=window.__kpPendingRender;window.__kpPendingRender=null;f();}
+      }
+    },50);
+  }
+  var t=setInterval(function(){if(typeof window.render==='function'){clearInterval(t);arm();}},30);
+  setTimeout(function(){if(typeof window.kpWarmPhotos==='function')window.kpWarmPhotos();},0);
+})();
 </script>
 </body>
 </html>
