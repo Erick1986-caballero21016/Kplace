@@ -14255,10 +14255,10 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
   function needsColor(cat,mod){return (window.INVENTARIO||[]).some(function(i){return i&&norm(i.categoria)===norm(cat)&&norm(i.modelo||'')===norm(mod||'')&&hasC(i.colorEn);});}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function bulkPhotos(){
-    if(window.__kpBulk||typeof db==='undefined')return;window.__kpBulk=1;
+    if(window.__kpBulk||typeof db==='undefined')return;window.__kpBulk=1;window.__kpBulkRunning=true;
     window.kpWarmPhotos=bulkPhotos;
     var FP=firebase.firestore.FieldPath.documentId();
-    TO(db.collection('config').where(FP,'>=','fotoprod_').where(FP,'<','fotoprod_\uf8ff').get(),8000).then(function(snap){
+    TO(db.collection('config').where(FP,'>=','fotoprod_').where(FP,'<','fotoprod_\uf8ff').get(),15000).then(function(snap){
       snap.forEach(function(d){
         if(d.id.indexOf('fotoprod_')!==0)return;
         var k=d.id.slice(9),v=d.data()||{};
@@ -14297,7 +14297,11 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
       persistPub();persist();refresh();
       /* Las fotos llegaron: se vuelve a dibujar la vista una vez para que todas las tarjetas las muestren. */
       try{if(typeof window.render==='function')window.render();}catch(e){}
-    }).catch(function(){window.__kpBulk=0;});
+    }).catch(function(){
+      window.__kpBulkRunning=false;window.__kpPhotosTimedOut=true;
+      try{refresh();}catch(e){}
+      try{if(typeof window.render==='function')window.render();}catch(e){}
+    });
   }
   function fetchKey(k){
     bulkPhotos();
@@ -14324,7 +14328,7 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
     try{
       if(!p||!p.categoria||p.categoria==='__custom__')return false;
       var r=photoFor(p.categoria,p.modelo||'',colorOf(p),sizeOf(p));
-      return !r.wait&&!!r.key&&!r.foto&&!(r.key in mem);
+      return !r.wait&&!!r.key&&!r.foto&&!(r.key in mem)&&!!window.__kpBulkRunning;
     }catch(e){return false;}
   };
   function slotHtml(p,i){
