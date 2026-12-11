@@ -10208,6 +10208,8 @@ if(!producto||!modelo){toast('Producto y modelo son obligatorios.');return;}if(!
   
   // Sin bloqueo por "desactivado por hoy": el interruptor se puede usar todas las veces que sea necesario.
   window.kpReloadDriverState=load;
+  window.kpAttActive=function(v){return !!(STATE_SIMPLE&&STATE_SIMPLE.fecha===todayStr()&&STATE_SIMPLE.activos&&STATE_SIMPLE.activos[key(v)]);};
+  window.kpAttWrite=write;
   setTimeout(load,0);
   ATT_REF_SIMPLE().onSnapshot(snap=>{
     try{
@@ -29555,6 +29557,177 @@ window.kpPendientesQuincena=function(c){
   }
   var t=setInterval(function(){if(typeof window.render==='function'){clearInterval(t);arm();}},30);
   setTimeout(function(){if(typeof window.kpWarmPhotos==='function')window.kpWarmPhotos();},0);
+})();
+</script>
+<script id="kp-turno-unificado">
+/* Una sola fuente del turno del día: config/repartidoresEstado. Lo usan el repartidor, la lista del administrador y "Mis órdenes". */
+(function(){
+  KP.activeDriver=function(v){return !!(window.kpAttActive&&window.kpAttActive(v));};
+  KP.setAttendance=async function(on){
+    if(!CURRENT_USER?.esRepartidor||!window.kpAttWrite)return;
+    await kpAttWrite(!!on,CURRENT_USER,CURRENT_USER.nombre||CURRENT_USER.usuario||'Repartidor');
+  };
+  KP.adminDriverToggle=async function(nombre){
+    if(!window.kpAttWrite)return;
+    var v=(window.VENDEDORES||[]).find(function(x){return x.nombre===nombre;});
+    if(!v)return;
+    var on=!KP.activeDriver(v);
+    await kpAttWrite(on,v,(CURRENT_USER&&CURRENT_USER.nombre)||'Administrador');
+    if(typeof toast==='function')toast(nombre+': '+(on?'Activo':'No activo'));
+    if(typeof render==='function')render();
+  };
+})();
+</script>
+<script id="kp-repartidor-solo-tegu">
+/* El repartidor solo ve órdenes de Tegucigalpa. Si una orden se cambió a nacional, deja de aparecerle aunque antes estuviera asignada. */
+(function(){
+  var base=window.kpOrderBelongsToCurrentDriver;
+  if(typeof base!=='function')return;
+  window.kpOrderBelongsToCurrentDriver=function(o){
+    if(!o||String(o.tipoEntrega||'').toLowerCase()!=='tegucigalpa')return false;
+    return base.apply(this,arguments);
+  };
+})();
+</script>
+<script id="kp-repartidor-wa">
+/* Repartidor: el primer toque de WhatsApp abre el mensaje pidiendo el GPS del cliente;
+   el segundo toque abre el chat en blanco para que escriba lo que quiera. */
+(function(){
+  document.addEventListener('click',function(ev){
+    var a=ev.target&&ev.target.closest&&ev.target.closest('a.phonePill.wa');
+    if(!a)return;
+    if(!window.CURRENT_USER||!CURRENT_USER.esRepartidor)return;
+    ev.preventDefault();ev.stopPropagation();
+    var href=a.getAttribute('href')||'';
+    var base=href.split('?')[0];
+    var num=(base.match(/wa\.me\/(\d+)/)||[])[1]||'';
+    var d=function(v){return String(v||'').replace(/\D/g,'').slice(-8);};
+    var o=(window.ORDERS||[]).find(function(x){return d(x.numero)===d(num)||d(x.numero2)===d(num);});
+    var nombre=(o&&o.cliente)||'';
+    var key='kpWaTap_'+d(num);
+    var n=parseInt(sessionStorage.getItem(key)||'0',10);
+    var url=base;
+    if(n===0){
+      var txt='Hola, buen día'+(nombre?', '+nombre:'')+'. ¿Me puede compartir su ubicación GPS para hacerle la entrega más rápido?';
+      url=base+'?text='+encodeURIComponent(txt);
+    }
+    sessionStorage.setItem(key,String(n+1));
+    window.open(url,'_blank','noopener');
+  },true);
+})();
+</script>
+<script id="kp-repartidor-compacto">
+/* Pantalla del repartidor: lista compacta (una fila por orden con desplegable),
+   cobro extra, pago dividido visible y salir de la app. Mismos datos y reglas que antes. */
+(function(){
+  function esc2(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function mon(n){return 'L '+Number(n||0).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function extrasDe(o){return Array.isArray(o.cobrosExtra)?o.cobrosExtra:[];}
+  function pagoTxt(o){
+    if(o.metodoPago==='mitad'){
+      return [1,2].map(function(i){var m=o['metodoPagoMitad'+i],a=Number(o['montoMitad'+i]||0);return a>0?(m||'pago')+' '+mon(a):'';}).filter(Boolean).join(' + ');
+    }
+    return o.metodoPago||'Sin método';
+  }
+  window.kpCobroExtra=async function(id){
+    var o=(window.ORDERS||[]).find(function(x){return String(x.id)===String(id);});
+    if(!o)return;
+    var m=prompt('Monto del cobro extra (L):');
+    var monto=Number(String(m||'').replace(/[^0-9.]/g,''));
+    if(!(monto>0))return;
+    var motivo=prompt('¿De qué es el cobro extra? (ej. envío pasó, cambio de dirección)')||'';
+    var nota=prompt('Nota (opcional):')||'';
+    var item={monto:monto,motivo:motivo.trim(),nota:nota.trim(),por:(CURRENT_USER&&(CURRENT_USER.nombre||CURRENT_USER.usuario))||'',fecha:new Date().toISOString()};
+    try{
+      await db.collection('orders').doc(String(id)).update({cobrosExtra:firebase.firestore.FieldValue.arrayUnion(item)});
+      if(typeof toast==='function')toast('Cobro extra registrado: '+mon(monto));
+    }catch(e){alert('No se pudo guardar el cobro extra: '+(e&&e.message?e.message:'error'));}
+  };
+  window.kpSalirApp=function(){
+    if(!confirm('¿Salir de la aplicación en este dispositivo?'))return;
+    try{localStorage.removeItem('eunoia_current_user');}catch(e){}
+    try{if(window.cerrarSesion)cerrarSesion();}catch(e){}
+    location.reload();
+  };
+  function filaRep(o){
+    var c=0;try{c=montoEfectivoACobrar(o)}catch(e){}
+    var extras=extrasDe(o),totExtra=extras.reduce(function(t,x){return t+Number(x.monto||0)},0);
+    var lugar=(typeof isNac==='function'&&isNac(o)&&!(typeof isTeg==='function'&&isTeg(o)))?[o.municipio,o.departamento].filter(Boolean).join(', '):(o.direccion||'');
+    var tel=o.numero?String(o.numero):'';
+    var det='<div style="padding:10px 0 2px;display:grid;gap:8px">'
+      +'<div style="font-size:12.5px;color:#a7a2b8">'+esc2(lugar)+'</div>'
+      +'<div style="font-size:12.5px;color:#a7a2b8">Pago: '+esc2(pagoTxt(o))+'</div>'
+      +(extras.length?'<div style="font-size:12.5px;color:#e8c27a">Cobros extra: '+extras.map(function(x){return mon(x.monto)+(x.motivo?' · '+esc2(x.motivo):'')}).join(' · ')+'</div>':'')
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      +(tel?'<a href="tel:'+esc2(tel)+'" style="padding:7px 12px;border-radius:9px;background:#1c1f2b;color:#e8e6f0;text-decoration:none;font-size:13px">Llamar '+esc2(tel)+'</a>':'')
+      +(tel?'<a href="https://wa.me/'+esc2(tel.replace(/\D/g,''))+'" class="phonePill wa" style="padding:7px 12px;border-radius:9px;background:#14301f;color:#7fe0a8;text-decoration:none;font-size:13px">WhatsApp</a>':'')
+      +'<button onclick="kpCobroExtra(\''+esc2(String(o.id))+'\')" style="padding:7px 12px;border-radius:9px;background:#2a2140;color:#d8c8ff;border:0;font-size:13px">+ Cobro extra</button>'
+      +'<button onclick="setTab(\'hoy\')" style="padding:7px 12px;border-radius:9px;background:#1c1f2b;color:#e8e6f0;border:0;font-size:13px">Ver orden</button>'
+      +'</div></div>';
+    return '<details style="border-top:1px solid #23262f;padding:10px 0"><summary style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center">'
+      +'<div style="min-width:0"><div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">#'+esc2(onum(o))+' · '+esc2(o.cliente||'')+'</div>'
+      +'<div style="font-size:12px;color:#7d7a8c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc2(String(lugar).slice(0,56))+'</div></div>'
+      +'<div style="text-align:right;white-space:nowrap"><div style="font-weight:600;font-size:13px;color:'+(c>0?'#e8c27a':'#7fe0a8')+'">'+(c>0?'Cobrar '+mon(c):'Pagado ✓')+'</div>'
+      +(totExtra>0?'<div style="font-size:11px;color:#e8c27a">+ extra '+mon(totExtra)+'</div>':'')+'</div></summary>'+det+'</details>';
+  }
+  window.homeRep=function(u){
+    var all=(window.ORDERS||[]).filter(validas),hoy=todayS();
+    var belongs=function(o){return o.enviadoRepartidor&&(typeof kpOrderBelongsToCurrentDriver!=='function'||kpOrderBelongsToCurrentDriver(o))};
+    var mias=all.filter(belongs),pend=mias.filter(function(o){return o.entregado!==true&&!devol(o)});
+    var hechas=mias.filter(function(o){return o.entregado===true&&(o.entregadoFecha||o.fecha)===hoy}).length;
+    var on=false;try{on=!!(typeof kpDriverIsWorkingToday==='function'&&kpDriverIsWorkingToday(u))}catch(e){}
+    var att='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#171a22;border:1px solid #242835"><div><b style="font-size:14px">'+(on?'Activo':'No activo')+'</b><div style="font-size:12px;color:#7d7a8c">'+(on?'Recibiendo órdenes hoy':'Actívate para recibir órdenes')+'</div></div>'
+      +'<label style="position:relative;width:46px;height:26px;cursor:pointer"><input type="checkbox" '+(on?'checked':'')+' onchange="'+(on?'kpDriverEndShift()':'kpDriverStartShift()')+';setTimeout(function(){render()},900)" style="opacity:0;width:0;height:0"><span style="position:absolute;inset:0;border-radius:99px;background:'+(on?'#5b8cff':'#2a2e3a')+';transition:.2s"></span><span style="position:absolute;top:3px;left:'+(on?'23px':'3px')+';width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s"></span></label></div>';
+    var lista=pend.map(filaRep).join('');
+    var resumen='<div style="display:flex;gap:8px;margin:12px 0">'
+      +'<div style="flex:1;padding:10px 12px;border-radius:10px;background:#171a22"><div style="font-size:11px;color:#7d7a8c">Por entregar</div><b style="font-size:18px">'+pend.length+'</b></div>'
+      +'<div style="flex:1;padding:10px 12px;border-radius:10px;background:#171a22"><div style="font-size:11px;color:#7d7a8c">Entregadas hoy</div><b style="font-size:18px">'+hechas+'</b></div></div>';
+    var salir='<button onclick="kpSalirApp()" style="margin-top:14px;width:100%;height:40px;border-radius:10px;background:transparent;border:1px solid #2a2e3a;color:#a7a2b8;font-size:13px">Salir de la aplicación</button>';
+    return '<div style="padding:14px 16px 90px">'
+      +'<div style="font-size:12px;color:#7d7a8c;text-transform:uppercase;letter-spacing:.12em">Repartidor</div>'
+      +'<h2 style="margin:4px 0 10px;font-size:22px">Hola, '+esc2(u.nombre||'')+'</h2>'
+      +att+resumen
+      +'<div style="font-size:12px;color:#7d7a8c;text-transform:uppercase;letter-spacing:.12em;margin:8px 0 2px">Entregas pendientes</div>'
+      +(lista||'<div style="padding:18px 0;color:#7d7a8c;font-size:13px">No tienes entregas pendientes</div>')
+      +salir+'</div>';
+  };
+})();
+</script>
+<script id="kp-finanzas-cobros-extra">
+/* Finanzas → Resumen financiero: sección "Cobros extra" con cada cobro, su orden, monto, motivo y quién lo registró. */
+(function(){
+  function e2(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function mon(n){return 'L '+Number(n||0).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function build(){
+    var filas=[],total=0;
+    (window.ORDERS||[]).forEach(function(o){
+      (Array.isArray(o.cobrosExtra)?o.cobrosExtra:[]).forEach(function(x){
+        var m=Number(x.monto||0);total+=m;
+        filas.push({f:String(x.fecha||'').slice(0,10),n:(o.numero_orden||o.numero_pedido||o.id||''),c:o.cliente||'',mo:x.motivo||'',m:m,p:x.por||''});
+      });
+    });
+    filas.sort(function(a,b){return a.f<b.f?1:-1;});
+    var rows=filas.map(function(r){return '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid #23262f"><div style="min-width:0"><div style="font-size:13.5px;font-weight:600">#'+e2(r.n)+' · '+e2(r.c)+'</div><div style="font-size:12px;color:#7d7a8c">'+e2(r.f)+(r.mo?' · '+e2(r.mo):'')+(r.p?' · '+e2(r.p):'')+'</div></div><div style="font-weight:600;color:#e8c27a;font-size:13.5px;white-space:nowrap">'+mon(r.m)+'</div></div>';}).join('');
+    return '<div id="kpCobrosExtraCard" style="margin-top:14px;padding:14px 16px;border-radius:12px;background:#111827;border:1px solid #2d3850">'
+      +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:15px">Cobros extra</b><span style="font-size:13px;color:#e8c27a;font-weight:600">'+mon(total)+'</span></div>'
+      +(rows||'<div style="padding:12px 0;color:#7d7a8c;font-size:13px">No hay cobros extra registrados.</div>')
+      +'</div>';
+  }
+  function ensure(){
+    var body=document.querySelector('#kpf-panel .kpf-body');
+    var ov=document.getElementById('kpf-overlay');
+    var old=document.getElementById('kpCobrosExtraCard');
+    if(!body||!ov||!ov.classList.contains('kpf-open')){if(old)old.remove();return;}
+    var act=document.querySelector('#kpf-panel .kpf-tabs button.active');
+    var esResumen=!!act&&/Resumen financiero/i.test(act.textContent||'');
+    if(!esResumen){if(old)old.remove();return;}
+    if(old){if(old.__sig===String(window.ORDERS&&window.ORDERS.length))return;old.remove();}
+    body.insertAdjacentHTML('beforeend',build());
+    var nuevo=document.getElementById('kpCobrosExtraCard');if(nuevo)nuevo.__sig=String(window.ORDERS&&window.ORDERS.length);
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{ensure();}catch(e){}},120);})
+    .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
