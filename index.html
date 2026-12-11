@@ -28888,7 +28888,7 @@ render=function(){var u=me();if(!u)return pR.apply(this,arguments);
  if(a==='inicio'){drawHome();return}
  return pR.apply(this,arguments)};
 var pDash=window.renderDashboard;
-if(typeof pDash==='function')renderDashboard=function(){if(window.activeTab==='inicio'&&!window.__kpPanelOld&&me())return drawHome();return pDash.apply(this,arguments)};
+if(typeof pDash==='function')renderDashboard=function(){if(window.activeTab==='inicio'&&!window.__kpPanelOld){if(me())return drawHome();var __v=document.getElementById('view');if(__v)__v.innerHTML='<div class="kph-empty">Cargando…</div>';return;}return pDash.apply(this,arguments)};
 window.kpPanelFinanciero=function(){window.__kpPanelOld=true;activeTab='inicio';try{buildTabs()}catch(e){}if(typeof pDash==='function')pDash();try{updateKPlaceNav()}catch(e){}};
 
 /* ================= Menú lateral: ocultar lo que no es de tu rol (por clase, sin pelear con otros scripts) ================= */
@@ -29493,7 +29493,8 @@ window.kpPendientesQuincena=function(c){
     window.__kpGateArmed=true;
     var base=window.render;
     window.render=function(){
-      if(readyNow()||window.__kpGateDone)return base.apply(this,arguments);
+      window.__kpRenderCalls=(window.__kpRenderCalls||0)+1;
+      if(readyNow()||window.__kpGateDone||window.__kpRenderCalls>1){window.__kpPendingRender=null;return base.apply(this,arguments);}
       var self=this,args=arguments;
       window.__kpPendingRender=function(){return base.apply(self,args);};
       if(typeof window.kpWarmPhotos==='function')window.kpWarmPhotos();
