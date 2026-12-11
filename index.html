@@ -14257,13 +14257,29 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
   function bulkPhotos(){
     if(window.__kpBulk||typeof db==='undefined')return;window.__kpBulk=1;window.__kpBulkRunning=true;
     window.kpWarmPhotos=bulkPhotos;
-    var FP=firebase.firestore.FieldPath.documentId();
-    TO(db.collection('config').where(FP,'>=','fotoprod_').where(FP,'<','fotoprod_\uf8ff').get(),15000).then(function(snap){
-      snap.forEach(function(d){
-        if(d.id.indexOf('fotoprod_')!==0)return;
-        var k=d.id.slice(9),v=d.data()||{};
-        mem[k]=v.foto||null; (window.__kpMetaCat=window.__kpMetaCat||{})[k]=v.categoria||''; if(v.pub){pub[k]=v.pub;}
-      });
+    /* Se piden solo las fotos de los productos de las órdenes, una a una (no se lista toda la colección:
+       las reglas de Firebase no permiten listarla y eso dejaba todas las fotos sin cargar). */
+    function loadNeeded(){
+      var keys=[],seen={};
+      (window.ORDERS||[]).forEach(function(o){(o.productos||[]).forEach(function(p){
+        if(!p||!p.categoria||p.categoria==='__custom__')return;
+        var k=keyOf(p.categoria,p.modelo||'',colorOf(p),sizeOf(p));
+        if(!seen[k]){seen[k]=1;keys.push(k);}
+      });});
+      return Promise.all(keys.map(function(k){
+        return TO(db.collection('config').doc('fotoprod_'+k).get(),10000).then(function(sn){
+          var v=(sn&&sn.exists&&sn.data())||{};
+          mem[k]=v.foto||null;(window.__kpMetaCat=window.__kpMetaCat||{})[k]=v.categoria||'';
+          if(v.pub){pub[k]=v.pub;}
+        }).catch(function(){if(!(k in mem))mem[k]=null;});
+      }));
+    }
+    var t0=Date.now();
+    function waitOrders(){
+      if((Array.isArray(window.ORDERS)&&window.ORDERS.length)||Date.now()-t0>6000)return loadNeeded();
+      return new Promise(function(r){setTimeout(r,150);}).then(waitOrders);
+    }
+    waitOrders().then(function(){
       window.__kpPhotosReady=true;window.__kpBulkRunning=false;
       try{if(window.kpSyncMini)kpSyncMini.mark('fotos',{metadata:{fromCache:false,hasPendingWrites:false}});}catch(e){}
       window.__kpMemUrl=function(k){return mem[k]||null;};
