@@ -3407,7 +3407,7 @@ window.db = firebase.firestore();
    ni activa/desactiva la red. "Actualizado" solo cuando Firestore confirma
    todos los snapshots desde el servidor y sin escrituras locales pendientes. */
 window.kpSyncMini=(function(){
- const keys=['usuarios','ordenes','inventario','ubicaciones'];
+ const keys=['usuarios','ordenes','inventario','ubicaciones','fotos'];
  const sources=Object.create(null);
  for(const k of keys)sources[k]={ready:false,fromCache:true,pending:false,error:false};
  let completed=false,hideTimer=0,authUser=null;
@@ -14265,6 +14265,7 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
         mem[k]=v.foto||null; (window.__kpMetaCat=window.__kpMetaCat||{})[k]=v.categoria||''; if(v.pub){pub[k]=v.pub;}
       });
       window.__kpPhotosReady=true;window.__kpBulkRunning=false;
+      try{if(window.kpSyncMini)kpSyncMini.mark('fotos',{metadata:{fromCache:false,hasPendingWrites:false}});}catch(e){}
       window.__kpMemUrl=function(k){return mem[k]||null;};
       function urlsDe(filtro){
         var urls=[],seen={};
@@ -14299,6 +14300,7 @@ window.kpTO=function(p,ms){return Promise.race([Promise.resolve(p),new Promise((
       try{if(typeof window.render==='function')window.render();}catch(e){}
     }).catch(function(){
       window.__kpBulkRunning=false;window.__kpPhotosTimedOut=true;
+      try{if(window.kpSyncMini)kpSyncMini.failure('fotos',new Error('fotos no disponibles'));}catch(e){}
       try{refresh();}catch(e){}
       try{if(typeof window.render==='function')window.render();}catch(e){}
     });
@@ -29498,7 +29500,7 @@ window.kpPendientesQuincena=function(c){
     document.body.appendChild(o);
   }
   function showHeaderSync(){
-    if(document.getElementById('kpSyncHdr'))return;
+    return; /* indicador quitado a petición: sin círculo en la barra */
     var st=document.createElement('style');st.id='kpSyncHdrCss';
     st.textContent='@keyframes kpSpin{to{transform:rotate(360deg)}}';
     document.head.appendChild(st);
