@@ -29730,5 +29730,88 @@ window.kpPendientesQuincena=function(c){
     .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
 })();
 </script>
+<script id="kp-grok-captura">
+/* Formulario de orden: "Leer captura (Grok)". Lee una captura del chat y llena nombre, teléfono, dirección, entrega y pago (incluye pago dividido). */
+(function(){
+  var MODELO_DEF='grok-2-vision-1212';
+  var PROMPT='Lee la captura de un chat de WhatsApp con datos de envío de un cliente. Devuelve SOLO un JSON válido, sin texto extra, con estas claves: {"cliente":"","numero":"8 dígitos sin guiones","direccion":"","entrega":"tegucigalpa|nacional|roatan|programada|sin dato","pago":"efectivo|transferencia|pos|link de pago|contra entrega|mitad|sin dato","monto1":"","metodo1":"","monto2":"","metodo2":""}. Si la captura dice pago dividido o dos métodos de pago, usa pago "mitad" y llena monto1/metodo1/monto2/metodo2. Si un dato no aparece, déjalo vacío. No inventes datos.';
+  function toastX(m){if(typeof toast==='function')toast(m);else alert(m);}
+  function refG(){return db.collection('config').doc('grok');}
+  async function getKey(){
+    var k='';try{k=localStorage.getItem('kp_grok_key')||'';}catch(e){}
+    if(!k){try{var sn=await refG().get();k=sn.exists?((sn.data()||{}).key||''):'';if(k){try{localStorage.setItem('kp_grok_key',k);}catch(e){}}}catch(e){}}
+    if(!k){k=(prompt('Pega tu clave de Grok (xAI). Se guarda en tu cuenta y sirve en todos tus dispositivos. Déjalo vacío para cancelar.')||'').trim();
+      if(k){try{localStorage.setItem('kp_grok_key',k);}catch(e){}try{await refG().set({key:k,por:(CURRENT_USER&&(CURRENT_USER.nombre||CURRENT_USER.usuario))||'',cuando:new Date().toISOString()},{merge:true});}catch(e){}}}
+    return k;
+  }
+  function leerArchivo(){
+    return new Promise(function(res,rej){
+      var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+      inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return rej(new Error('cancelado'));var r=new FileReader();r.onload=function(){res(r.result);};r.onerror=function(){rej(new Error('no se pudo leer la imagen'));};r.readAsDataURL(f);};
+      inp.click();
+    });
+  }
+  function setVal(id,v){var e=document.getElementById(id);if(!e||v===undefined||v===null||v==='')return;e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}
+  function pickEntrega(t){
+    var box=document.getElementById('f_tipoEntrega');if(!box)return;
+    var k=String(t||'').toLowerCase();
+    var b=Array.prototype.find.call(box.querySelectorAll('*'),function(el){return el.children.length===0&&String(el.textContent||'').trim().toLowerCase().indexOf(k)===0;});
+    if(b)b.click();
+  }
+  function metodoNorm(m){
+    var t=String(m||'').toLowerCase();
+    if(/tarjeta|pos|credito|crédito|debito|débito/.test(t))return 'pos';
+    if(/link/.test(t))return 'link de pago';
+    if(/transfer/.test(t))return 'transferencia';
+    if(/contra/.test(t))return 'contra entrega';
+    if(/efectivo/.test(t))return 'efectivo';
+    return '';
+  }
+  function llenar(j){
+    setVal('f_cliente',j.cliente||'');
+    setVal('f_numero',String(j.numero||'').replace(/\D/g,'').slice(0,8));
+    setVal('f_direccion',j.direccion||'');
+    if(j.entrega&&j.entrega!=='sin dato')pickEntrega(j.entrega);
+    var pago=(j.pago||'').toLowerCase();
+    if(pago==='mitad'||(j.monto1&&j.monto2)){
+      setVal('f_metodoPago','mitad');
+      setVal('f_montoMitad1',String(j.monto1||'').replace(/[^0-9.]/g,''));
+      setVal('f_metodoMitad1',metodoNorm(j.metodo1));
+      setVal('f_montoMitad2',String(j.monto2||'').replace(/[^0-9.]/g,''));
+      setVal('f_metodoMitad2',metodoNorm(j.metodo2));
+    }else if(pago&&pago!=='sin dato'){
+      setVal('f_metodoPago',metodoNorm(pago)||pago);
+    }
+  }
+  async function leerConGrok(){
+    var key=await getKey();if(!key)return;
+    var model='';try{model=localStorage.getItem('kp_grok_model')||'';}catch(e){}
+    model=model||MODELO_DEF;
+    var dataUrl;
+    try{dataUrl=await leerArchivo();}catch(e){return;}
+    toastX('Leyendo la captura con Grok…');
+    try{
+      var r=await fetch('https://api.x.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+        body:JSON.stringify({model:model,temperature:0,messages:[{role:'user',content:[{type:'image_url',image_url:{url:dataUrl,detail:'high'}},{type:'text',text:PROMPT}]}]})});
+      if(!r.ok){toastX('Grok respondió con error '+r.status+'. Revisa la clave o el modelo.');return;}
+      var data=await r.json();
+      var cont=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+      var m=cont.match(/\{[\s\S]*\}/);var j=JSON.parse(m?m[0]:cont);
+      llenar(j);
+      toastX('Datos leídos con Grok. Revísalos antes de guardar.');
+    }catch(e){toastX('No se pudo leer la captura: '+(e&&e.message?e.message:'error'));}
+  }
+  function poner(){
+    var ref=document.querySelector('button[onclick="extraerDatos()"]');
+    if(!ref||document.getElementById('kpGrokBtn'))return;
+    var b=document.createElement('button');b.id='kpGrokBtn';b.type='button';b.className=ref.className;
+    b.textContent='📷 Leer captura (Grok)';b.style.marginLeft='6px';
+    b.onclick=leerConGrok;
+    ref.insertAdjacentElement('afterend',b);
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{poner();}catch(e){}},200);}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
