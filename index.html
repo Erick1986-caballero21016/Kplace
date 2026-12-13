@@ -8357,6 +8357,7 @@ function kpDashStats(day){
    `</div>`;
 }
 function renderDashboard(){
+  try{ if(typeof drawHome==='function'&&typeof me==='function'&&me()){ return drawHome(); } }catch(e){}
   const day=selectedDate;
   const fin=kpFinancialForDashboard();
   const orders=ORDERS.filter(o=>o.fecha===day && !kpIsHazabPickup(o) && orderMatchesSearch(o));
@@ -13001,7 +13002,7 @@ loadBranches().then(()=>KP.Campos.cargar().then(()=>KP.ensureUserScope().then(()
       var r=oldOpen.apply(this,arguments);
       setTimeout(function(){
         var sh=document.getElementById('sheet');
-        if(sh&&!sh.classList.contains('show')){try{toast('No se pudo abrir el formulario. Recarga la página e intenta de nuevo.')}catch(e){}}
+        if(sh&&!sh.classList.contains('show')){try{}catch(e){}}
       },5000);
       return r;
     };
@@ -13171,7 +13172,7 @@ loadBranches().then(()=>KP.Campos.cargar().then(()=>KP.ensureUserScope().then(()
       var r=oldOpen.apply(this,arguments);
       setTimeout(function(){
         var sh=document.getElementById('sheet');
-        if(sh&&!sh.classList.contains('show')){try{toast('No se pudo abrir el formulario. Recarga la página e intenta de nuevo.')}catch(e){}}
+        if(sh&&!sh.classList.contains('show')){try{}catch(e){}}
       },5000);
       return r;
     };
@@ -28910,7 +28911,7 @@ render=function(){var u=me();if(!u)return pR.apply(this,arguments);
  return pR.apply(this,arguments)};
 var pDash=window.renderDashboard;
 if(typeof pDash==='function')renderDashboard=function(){if(window.activeTab==='inicio'&&!window.__kpPanelOld){if(me())return drawHome();var __v=document.getElementById('view');if(__v)__v.innerHTML='<div class="kph-empty">Cargando…</div>';return;}return pDash.apply(this,arguments)};
-window.kpPanelFinanciero=function(){window.__kpPanelOld=true;activeTab='inicio';try{buildTabs()}catch(e){}if(typeof pDash==='function')pDash();try{updateKPlaceNav()}catch(e){}};
+window.kpPanelFinanciero=function(){window.__kpPanelOld=false;activeTab='inicio';try{buildTabs()}catch(e){}if(typeof pDash==='function')pDash();try{updateKPlaceNav()}catch(e){}};
 
 /* ================= Menú lateral: ocultar lo que no es de tu rol (por clase, sin pelear con otros scripts) ================= */
 var SIDE_ID={inicio:'inicio',chat:'principal',ordenes:'hoy',envios:'boxful',rastreos:'rastreosNacionales',repartidores:'repartidor',inventario:'adminOrdersInventory',usuarios:'admin'};
