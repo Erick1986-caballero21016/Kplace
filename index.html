@@ -29846,5 +29846,53 @@ window.kpPendientesQuincena=function(c){
   };
 })();
 </script>
+<script id="kp-comision-estimada">
+/* Liquidación a vendedores: tarjeta aparte con la comisión ESTIMADA de las órdenes pendientes (no es la liquidación oficial). */
+(function(){
+  function e5(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function mon(n){return 'L '+Number(n||0).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function esCancelada(o){return o.cancelada===true||o.cancelado===true||o.estadoEntrega==='cancelada';}
+  function esDev(o){return !!(o.kpDevolucion)||o.estadoEntrega==='devolucion';}
+  function estimar(o){
+    var total=Number(o.totalPedido||0)||((o.productos||[]).reduce(function(t,p){return t+Number(p.precio||0)*(parseInt(p.cantidad,10)||1);},0));
+    var tipo=String(o.tipoEntrega||'').toLowerCase();
+    var guia=tipo==='tegucigalpa'?80:Number(o.boxfulSelectedQuotePrice||0);
+    var m=String(o.metodoPago||'').toLowerCase();
+    var fee=(m==='pos'||m==='link de pago'||m.indexOf('contra')>=0)?total*0.046:0;
+    var neto=Math.max(0,total-guia-fee);
+    return {total:total,guia:guia,fee:fee,comision:neto*0.10};
+  }
+  function quincenaHoy(){
+    var d=new Date(),mes=d.toLocaleDateString('es-HN',{month:'long'});
+    return (d.getDate()<=15?'1 al 15':'16 al fin de')+' de '+mes;
+  }
+  function pintar(){
+    var panel=document.getElementById('kpf-panel');if(!panel)return;
+    var old=document.getElementById('kpComisionEst');
+    var esLiq=/Pendientes, devoluciones y canceladas/i.test(panel.textContent||'');
+    if(!esLiq){if(old)old.remove();return;}
+    if(old)return;
+    var pend=(window.ORDERS||[]).filter(function(o){
+      return o&&o.entregado!==true&&!esCancelada(o)&&!esDev(o)&&String(o.tipoOrden||'').toLowerCase()!=='cambio';
+    });
+    var filas=pend.map(function(o){
+      var e=estimar(o);
+      return '<div style="display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid #23262f"><div style="min-width:0"><div style="font-size:13.5px;font-weight:600">#'+e5(o.numero_orden||o.id)+' · '+e5(o.cliente||'')+'</div><div style="font-size:12px;color:#9aa7bd">'+e5(o.tipoEntrega||'')+' · '+e5(o.metodoPago||'')+' · Total '+mon(e.total)+(e.guia?' · Envío −'+mon(e.guia):'')+(e.fee?' · Cobro −'+mon(e.fee):'')+'</div></div><div style="font-size:13.5px;font-weight:700;color:#6fe39a;white-space:nowrap">'+mon(e.comision)+'</div></div>';
+    }).join('');
+    var suma=pend.reduce(function(t,o){return t+estimar(o).comision;},0);
+    var html='<div id="kpComisionEst" style="margin-top:14px;padding:14px 16px;border-radius:14px;background:#111827;border:1px dashed #7c3aed;color:#eef2ff;font:14px system-ui,-apple-system,Roboto,sans-serif">'
+      +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><b style="font-size:15px">Comisión estimada</b><span style="font-size:12px;color:#d8c8ff;background:rgba(124,58,237,.16);padding:3px 9px;border-radius:999px">No es la oficial</span></div>'
+      +'<div style="font-size:12.5px;color:#9aa7bd;margin:6px 0 4px">Si estas órdenes se entregan y cobran, se liquidaría en la quincena de entrega. Hoy sería: <b style="color:#eef2ff">'+e5(quincenaHoy())+'</b>.</div>'
+      +(filas||'<div style="padding:12px 0;color:#9aa7bd;font-size:13px">No hay órdenes pendientes.</div>')
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid #2d3850"><span style="font-weight:700">Total estimado</span><span style="font-weight:800;color:#6fe39a">'+mon(suma)+'</span></div>'
+      +'</div>';
+    var host=panel.querySelector('.kpf-body')||panel;
+    host.insertAdjacentHTML('beforeend',html);
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{pintar();}catch(e){}},200);})
+    .observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
 </body>
 </html>
