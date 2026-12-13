@@ -30056,5 +30056,66 @@ body.kp-role-repartidor .kp-drawer-nav button.active::after{animation:kpRepMove 
   };
 })();
 </script>
+<style id="kp-turno-animaciones">
+/* Animaciones del repartidor y del turno. Solo visual. */
+body.kp-role-repartidor .kp-drawer .driver-menu-status,body.kp-role-repartidor .kp-drawer .driver-shift-btn,body.kp-role-repartidor .kp-drawer-section:has(+ .kp-drawer-nav .driver-menu-status){display:none!important}
+body.kp-role-repartidor .rr-row{transition:transform .2s ease,background .2s ease}
+body.kp-role-repartidor .rr-row:hover{transform:translateX(3px);background:#162036}
+body.kp-role-repartidor .rr-b{transition:transform .12s ease,filter .15s ease}
+body.kp-role-repartidor .rr-b:active{transform:scale(.96)}
+body.kp-role-repartidor .rr-sw{transition:transform .12s ease,box-shadow .2s ease}
+body.kp-role-repartidor .rr-sw:active{transform:scale(.94)}
+body.kp-role-repartidor .rr-sw.on{animation:rrPulseRed 1.8s ease-in-out infinite}
+body.kp-role-repartidor .rr-sw.off{animation:rrPulseGreen 1.8s ease-in-out infinite}
+body.kp-role-repartidor .rr-turno{transition:border-color .3s ease,background .3s ease}
+body.kp-role-repartidor .rr-st{animation:rrEntra .5s ease both}
+body.kp-role-repartidor .rr-st:nth-child(2){animation-delay:.06s}
+body.kp-role-repartidor .rr-st:nth-child(3){animation-delay:.12s}
+@keyframes rrPulseGreen{0%,100%{box-shadow:0 0 0 0 rgba(49,196,107,.45)}50%{box-shadow:0 0 0 8px rgba(49,196,107,0)}}
+@keyframes rrPulseRed{0%,100%{box-shadow:0 0 0 0 rgba(255,84,112,.45)}50%{box-shadow:0 0 0 8px rgba(255,84,112,0)}}
+@media (prefers-reduced-motion:reduce){body.kp-role-repartidor .rr-sw,body.kp-role-repartidor .rr-st,body.kp-role-repartidor .rr-row{animation:none!important;transition:none!important}}
+</style>
+<script id="kp-turno-unico">
+/* Una sola fuente del turno para TODOS los roles y el mapa: la misma que usa la lista del administrador.
+   Los botones siempre escriben el estado que muestran, así no se quedan pegados ni se contradicen. */
+(function(){
+  window.kpDriverIsWorkingToday=function(u){return !!(window.kpAttActive&&window.kpAttActive(u));};
+  window.kpDriverStartShift=async function(){
+    if(!window.CURRENT_USER||!CURRENT_USER.esRepartidor||!window.kpAttWrite)return;
+    await kpAttWrite(true,CURRENT_USER,CURRENT_USER.nombre||CURRENT_USER.usuario||'Repartidor');
+    if(typeof toast==='function')toast('Activo ✓');
+    if(typeof render==='function')render();
+  };
+  window.kpDriverEndShift=async function(){
+    if(!window.CURRENT_USER||!CURRENT_USER.esRepartidor||!window.kpAttWrite)return;
+    try{if(KP&&KP.toggleGPS)await KP.toggleGPS(false);}catch(e){}
+    await kpAttWrite(false,CURRENT_USER,CURRENT_USER.nombre||CURRENT_USER.usuario||'Repartidor');
+    if(typeof toast==='function')toast('Desactivado');
+    if(typeof render==='function')render();
+  };
+})();
+</script>
+<script id="kp-gps-sin-parpadeo">
+/* La tarjeta "Ubicación en tiempo real" solo se vuelve a dibujar cuando cambia su estado (activa o desactivada).
+   Antes se redibujaba en cada actualización de ubicación y por eso parpadeaba. */
+(function(){
+  function dibujar(el){
+    var on=!!KP.gpsOn;
+    el.innerHTML='<div class="kp-gps-head"><b>Ubicación en tiempo real</b><span class="kp-gps-state '+(on?'on':'off')+'">● '+(on?'Activa':'Desactivada')+'</span></div>'
+      +'<small>'+(on?'Solo administradores y administradores de envíos pueden verla.':'Activala cuando estés trabajando para compartir tu ubicación.')+'</small>'
+      +'<button class="btn sm '+(on?'red':'green')+'" onclick="KP.toggleGPS('+(!on)+')">'+(on?'Desactivar':'Activar ubicación')+'</button>';
+  }
+  KP.refreshGPSUI=function(){
+    var el=document.getElementById('kpGpsBox');if(!el)return;
+    var clave=(KP.gpsOn?'1':'0');
+    if(el.dataset.estado===clave&&el.children.length)return;
+    el.dataset.estado=clave;
+    dibujar(el);
+  };
+})();
+</script>
+<style id="kp-gps-suave">
+#kpGpsBox{transition:opacity .25s ease}
+</style>
 </body>
 </html>
