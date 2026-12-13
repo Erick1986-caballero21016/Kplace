@@ -11242,6 +11242,7 @@ window.saveOrder=async function(){
   if(window.KP&&KP.areaInvalida&&KP.areaInvalida()){toast('Escribe el código de país (solo números)');return;}
   if((direccion||'').length>200){toast('La dirección pasa de 200 caracteres ('+direccion.length+'). Acórtala.');return;}
   if(!cliente){toast('Ingresá el nombre del cliente');return;}
+   if(window.kpPlatVal&&!kpPlatVal()){toast('Elegí la plataforma donde se vendió (WhatsApp, Instagram, Facebook, TikTok u otra)');return;}
   const total=Math.max(0,Number(document.getElementById('f_totalPedido')?.value||0));const tipo=getPillVal('f_tipoEntrega')||document.querySelector('#f_tipoEntrega .pill.sel')?.dataset.v||'tegucigalpa';
   const orderType=document.querySelector('#kpOrderType .pill.sel')?.dataset.v||'normal';const branchId=document.getElementById('kpOrderBranch')?.value||userBranch(CURRENT_USER);const branch=KP.branches.find(b=>b.id===branchId)||KP.defaults[0];
   const invMode=document.getElementById('kpInvMode')?.value==='si';const invLoc=document.getElementById('kpInvLocation')?.value||null;const method=document.getElementById('f_metodoPago')?.value||'efectivo';const pay=document.getElementById('f_estadoPago')?.value||'pendiente';
@@ -29728,6 +29729,31 @@ window.kpPendientesQuincena=function(c){
   var t=null;
   new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{ensure();}catch(e){}},120);})
     .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+})();
+</script>
+<style id="kp-fab-morado">
+.fab{background:linear-gradient(135deg,#7c3aed,#6d28d9)!important;box-shadow:0 8px 22px rgba(124,58,237,.38)!important;color:#fff!important}
+.fab:active{transform:scale(.96)}
+</style>
+<script id="kp-nueva-orden-estable">
+/* Nueva orden: un solo punto de entrada para el botón flotante y el de Dashboard. Evita dobles toques y avisa si algo falla. */
+(function(){
+  var ocupado=false,ultimo=0;
+  function avisar(m){if(typeof toast==='function')toast(m);}
+  if(typeof window.openNewOrder==='function')window.__kpOpenNewOrderBase=window.openNewOrder;
+  window.openNewOrder=function(){
+    var ahora=Date.now();
+    if(ocupado||ahora-ultimo<450)return;
+    ultimo=ahora;ocupado=true;
+    setTimeout(function(){ocupado=false;},450);
+    var base=window.__kpOpenNewOrderBase;
+    if(typeof base!=='function'){avisar('El formulario todavía está cargando. Intenta de nuevo.');return;}
+    try{
+      var r=base.apply(this,arguments);
+      if(r&&typeof r.catch==='function')r.catch(function(e){console.error(e);avisar('No se pudo abrir la orden. Intenta de nuevo.');});
+    }catch(e){console.error('openNewOrder',e);avisar('No se pudo abrir la orden. Intenta de nuevo.');}
+  };
+  /* Guarda la función que ya estaba, antes de este envoltorio */
 })();
 </script>
 </body>
