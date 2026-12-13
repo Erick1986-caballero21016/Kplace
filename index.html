@@ -29740,7 +29740,8 @@ window.kpPendientesQuincena=function(c){
   async function getKey(){
     var k='';try{k=localStorage.getItem('kp_grok_key')||'';}catch(e){}
     if(!k){try{var sn=await refG().get();k=sn.exists?((sn.data()||{}).key||''):'';if(k){try{localStorage.setItem('kp_grok_key',k);}catch(e){}}}catch(e){}}
-    if(!k){k=(prompt('Pega tu clave de Grok (xAI). Se guarda en tu cuenta y sirve en todos tus dispositivos. Déjalo vacío para cancelar.')||'').trim();
+    if(!k){k=(prompt('Pega tu clave de Grok (xAI). Empieza con xai-. Se guarda en tu cuenta. Déjalo vacío para cancelar.')||'').trim();
+      if(k&&k.indexOf('xai-')!==0){avisar('Esa clave no parece de Grok (las de Grok empiezan con xai-). No se guardó.');return '';}
       if(k){try{localStorage.setItem('kp_grok_key',k);}catch(e){}try{await refG().set({key:k,por:(CURRENT_USER&&(CURRENT_USER.nombre||CURRENT_USER.usuario))||'',cuando:new Date().toISOString()},{merge:true});}catch(e){}}}
     return k;
   }
@@ -29806,7 +29807,15 @@ window.kpPendientesQuincena=function(c){
         ultimoError='Modelo '+modelos[i]+' → '+r.status+': '+txt.slice(0,160);
       }catch(e){ultimoError=e&&e.message?e.message:'error de red';}
     }
-    if(!data){avisar('Grok no pudo leer la captura. '+ultimoError);return;}
+    if(!data){
+      if(/Incorrect API key|invalid.?api.?key|invalid-argument/i.test(ultimoError)){
+        try{localStorage.removeItem('kp_grok_key');}catch(e){}
+        try{await refG().set({key:''},{merge:true});}catch(e){}
+        avisar('La clave de Grok no es válida. La borré. Toca de nuevo y pega una clave de xAI (console.x.ai).');
+        return;
+      }
+      avisar('Grok no pudo leer la captura. '+ultimoError);return;
+    }
     try{
       var cont=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
       var m=cont.match(/\{[\s\S]*\}/);var j=JSON.parse(m?m[0]:cont);
@@ -29825,6 +29834,39 @@ window.kpPendientesQuincena=function(c){
     pegado.insertAdjacentElement('afterend',b);
   }
   setInterval(function(){try{poner();}catch(e){}},700);
+})();
+</script>
+<script id="kp-integracion-grok">
+/* Integraciones: tarjeta "Grok (xAI)" debajo de la de Gemini, para pegar la clave igual que Gemini. */
+(function(){
+  function ya(){return document.getElementById('kpGrokKeyCard');}
+  function estado(t,ok){var e=document.getElementById('kpGrokEstado');if(e){e.textContent=t;e.style.color=ok?'#6fe39a':'#ff7aa3';}}
+  async function guardar(){
+    var inp=document.getElementById('kpGrokKey');
+    var k=String((inp&&inp.value)||'').trim().replace(/^["'`]+|["'`]+$/g,'');
+    if(!k){estado('Pega la clave primero.',false);return;}
+    if(k.indexOf('xai-')!==0){estado('Esa clave no es de Grok (las de xAI empiezan con xai-).',false);return;}
+    try{localStorage.setItem('kp_grok_key',k);}catch(e){}
+    try{await db.collection('config').doc('grok').set({key:k,por:(CURRENT_USER&&(CURRENT_USER.nombre||CURRENT_USER.usuario))||'',cuando:new Date().toISOString()},{merge:true});}catch(e){}
+    if(inp)inp.value='';
+    estado('Clave de Grok guardada en tu cuenta.',true);
+  }
+  function poner(){
+    if(ya())return;
+    var gem=document.getElementById('kpGemKey');
+    if(!gem)return;
+    var tarjeta=gem.closest('div[class],section,.card')||gem.parentElement;
+    var caja=tarjeta.parentElement&&tarjeta.parentElement.children.length>1?tarjeta.parentElement:tarjeta;
+    var card=document.createElement('div');card.id='kpGrokKeyCard';
+    card.style.cssText='margin-top:12px;padding:14px;border-radius:14px;background:#111827;border:1px solid #2d3850;color:#eef2ff;font:14px system-ui,-apple-system,Roboto,sans-serif';
+    card.innerHTML='<div style="font-weight:700;font-size:15px">Grok (xAI)</div>'
+      +'<div style="color:#9aa7bd;font-size:12.5px;margin:4px 0 10px">Para leer capturas en el formulario de orden. La clave empieza con <b>xai-</b>. Se guarda en tu cuenta y sirve en el celular y la computadora.</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="kpGrokKey" type="password" autocomplete="off" placeholder="Pega aquí la clave (xai-...)" style="flex:1;min-width:180px;height:42px;border-radius:10px;border:1px solid #2d3850;background:#0b1220;color:#eef2ff;padding:0 10px"><button type="button" id="kpGrokGuardar" style="height:42px;padding:0 16px;border-radius:10px;border:0;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;font-weight:600">Guardar clave</button></div>'
+      +'<div id="kpGrokEstado" style="font-size:12.5px;margin-top:8px;color:#9aa7bd"></div>';
+    caja.insertAdjacentElement('afterend',card);
+    document.getElementById('kpGrokGuardar').onclick=guardar;
+  }
+  setInterval(function(){try{poner();}catch(e){}},800);
 })();
 </script>
 </body>
