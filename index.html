@@ -29757,5 +29757,94 @@ window.kpPendientesQuincena=function(c){
   /* Guarda la función que ya estaba, antes de este envoltorio */
 })();
 </script>
+<style id="kp-programadas-css">
+.kpPg{padding:6px 0 90px}
+.kpPgHead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:4px 0 12px}
+.kpPgKick{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b79cf5;font-weight:700}
+.kpPgTitle{font-size:26px;font-weight:800;letter-spacing:-.4px;margin:2px 0 0;color:#eef2ff}
+.kpPgCount{padding:8px 12px;border-radius:12px;background:rgba(124,58,237,.14);border:1px solid rgba(124,58,237,.45);color:#d8c8ff;font-weight:700;font-size:13px;white-space:nowrap}
+.kpPgBar{background:#111827;border:1px solid #2d3850;border-radius:16px;padding:12px;margin-bottom:14px}
+.kpPgChips{display:flex;gap:6px;flex-wrap:wrap}
+.kpPgChip{padding:7px 12px;border-radius:999px;border:1px solid #2d3850;background:#0b1220;color:#9aa7bd;font-size:12.5px;font-weight:600;cursor:pointer}
+.kpPgChip.on{background:linear-gradient(135deg,#7c3aed,#6d28d9);border-color:transparent;color:#fff}
+.kpPgDate{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kpPgDate input{height:40px;border-radius:12px;border:1px solid #2d3850;background:#0b1220;color:#eef2ff;padding:0 10px;font:600 13px system-ui,sans-serif;flex:1;min-width:160px;color-scheme:dark}
+.kpPgDate span{font-size:12.5px;color:#9aa7bd}
+.kpPgGroup{margin:16px 0 8px}
+.kpPgGroupHead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid #2d3850;margin-bottom:10px}
+.kpPgDay{font-size:14px;font-weight:800;color:#eef2ff;text-transform:capitalize}
+.kpPgSub{font-size:12px;color:#9aa7bd}
+.kpPgBadgeHoy{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(49,196,107,.16);border:1px solid rgba(49,196,107,.55);color:#6fe39a;font-weight:800;font-size:11.5px;letter-spacing:.2px}
+.kpPgBadgeHoy::before{content:"";width:7px;height:7px;border-radius:50%;background:#31c46b;animation:kpPgPulse 1.6s infinite}
+.kpPgBadgeProx{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(124,58,237,.14);border:1px solid rgba(124,58,237,.45);color:#d8c8ff;font-weight:700;font-size:11.5px}
+.kpPgEmpty{padding:30px 10px;text-align:center;color:#9aa7bd;font-size:14px;border:1px dashed #2d3850;border-radius:16px}
+@keyframes kpPgPulse{0%{box-shadow:0 0 0 0 rgba(49,196,107,.6)}70%{box-shadow:0 0 0 7px rgba(49,196,107,0)}100%{box-shadow:0 0 0 0 rgba(49,196,107,0)}}
+</style>
+<script id="kp-programadas-vista">
+/* Pestaña Programadas: cabecera, filtros con calendario, conteo por periodo, y órdenes agrupadas por fecha (próximas arriba). */
+(function(){
+  function hoyStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function sumarDias(f,n){var d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function esc3(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function fechaTxt(f){try{return new Date(f+'T12:00:00').toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'});}catch(e){return f;}}
+  var F=window.__kpProgFiltro||{modo:'todas',fecha:''};
+  window.__kpProgFiltro=F;
+  function fechaDe(o){return String(o.fechaProgramada||o.fecha||'').slice(0,10);}
+  function base(){
+    return (window.ORDERS||[]).filter(function(o){
+      return o&&o.tipoEntrega==='programada'&&!o.enviadaAPrincipal&&o.cancelada!==true&&o.cancelado!==true&&o.anulado!==true&&!o.eliminadoTs;
+    });
+  }
+  function enRango(f,hoy){
+    if(F.modo==='fecha')return f===F.fecha;
+    if(F.modo==='hoy')return f===hoy;
+    if(F.modo==='semana')return f>=hoy&&f<=sumarDias(hoy,7);
+    return true;
+  }
+  window.kpProgSetFiltro=function(modo,fecha){
+    F.modo=modo;F.fecha=fecha||'';
+    if(typeof window.kpRenderOrdersTab==='function')window.kpRenderOrdersTab('programadas');
+  };
+  function vista(){
+    var hoy=hoyStr();
+    var todas=base();
+    var lista=todas.filter(function(o){return enRango(fechaDe(o),hoy);});
+    lista.sort(function(a,b){var fa=fechaDe(a),fb=fechaDe(b);return fa<fb?-1:fa>fb?1:0;});
+    var grupos={};lista.forEach(function(o){var f=fechaDe(o)||'sin fecha';(grupos[f]=grupos[f]||[]).push(o);});
+    var fechas=Object.keys(grupos).sort();
+    var chip=function(m,txt){return '<button class="kpPgChip'+(F.modo===m&&!(m==='fecha')?' on':'')+'" onclick="kpProgSetFiltro(\''+m+'\')">'+txt+'</button>';};
+    var html='<div class="kpPg">'
+      +'<div class="kpPgHead"><div><div class="kpPgKick">Órdenes</div><h1 class="kpPgTitle">Programadas</h1></div>'
+      +'<div class="kpPgCount">'+lista.length+' '+(lista.length===1?'orden':'órdenes')+'</div></div>'
+      +'<div class="kpPgBar"><div class="kpPgChips">'
+      +chip('hoy','Hoy')+chip('semana','Próximos 7 días')+chip('todas','Todas')
+      +'</div><div class="kpPgDate"><input type="date" id="kpPgFecha" value="'+esc3(F.modo==='fecha'?F.fecha:'')+'" onchange="kpProgSetFiltro(\'fecha\',this.value)">'
+      +'<span>'+(F.modo==='fecha'&&F.fecha?'Viendo solo '+esc3(F.fecha):'Elige una fecha para ver solo ese día')+'</span></div></div>';
+    if(!fechas.length){
+      html+='<div class="kpPgEmpty">No hay órdenes programadas en este periodo.</div>';
+    }else{
+      fechas.forEach(function(f,idx){
+        var items=grupos[f];
+        var esHoy=f===hoy;
+        var prox=!esHoy&&idx===(esHoy?0:(fechas[0]===hoy?1:0));
+        html+='<div class="kpPgGroup"><div class="kpPgGroupHead"><div><div class="kpPgDay">'+esc3(fechaTxt(f))+'</div><div class="kpPgSub">'+items.length+' '+(items.length===1?'orden':'órdenes')+'</div></div>'
+          +(esHoy?'<span class="kpPgBadgeHoy">Se envía hoy</span>':(prox?'<span class="kpPgBadgeProx">Próxima</span>':''))+'</div>';
+        items.forEach(function(o){
+          html+=(typeof window.orderCard==='function'?window.orderCard(o):'<div>'+esc3(o.cliente||'')+'</div>');
+        });
+        html+='</div>';
+      });
+    }
+    html+='</div>';
+    var v=document.getElementById('view');
+    if(v)v.innerHTML=html;
+  }
+  var base0=window.kpRenderOrdersTab;
+  window.kpRenderOrdersTab=function(tab){
+    if(tab==='programadas'){try{vista();}catch(e){console.error('programadas',e);}return;}
+    return typeof base0==='function'?base0.apply(this,arguments):undefined;
+  };
+})();
+</script>
 </body>
 </html>
