@@ -29894,5 +29894,167 @@ window.kpPendientesQuincena=function(c){
     .observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
 </script>
+<style id="kp-estado-colores">
+/* Estado del repartidor: verde cuando está activo, rojo cuando no. Igual en todos los roles y en el mapa. */
+.kpSt{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px;line-height:1.2}
+.kpSt::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor}
+.kpSt-on{color:#31c46b;background:rgba(49,196,107,.14);border:1px solid rgba(49,196,107,.55)}
+.kpSt-on::before{animation:kpStPulse 1.6s infinite}
+.kpSt-off{color:#ff5470;background:rgba(255,84,112,.12);border:1px solid rgba(255,84,112,.5)}
+@keyframes kpStPulse{0%{box-shadow:0 0 0 0 rgba(49,196,107,.6)}70%{box-shadow:0 0 0 7px rgba(49,196,107,0)}100%{box-shadow:0 0 0 0 rgba(49,196,107,0)}}
+</style>
+<style id="kp-rep-diseno">
+/* Diseño del repartidor: ruta animada arriba, tarjetas con entrada suave y acentos de la app. Solo visual. */
+body.kp-role-repartidor #view{position:relative}
+body.kp-role-repartidor #view::before{content:"";position:sticky;top:0;display:block;height:3px;margin:0 -4px 10px;border-radius:3px;background:linear-gradient(90deg,transparent,#7c3aed,#a78bfa,#31c46b,transparent);background-size:200% 100%;animation:kpRepRuta 2.4s linear infinite;z-index:2}
+@keyframes kpRepRuta{0%{background-position:0% 0}100%{background-position:200% 0}}
+body.kp-role-repartidor .kph-att,body.kp-role-repartidor .kph-ok,body.kp-role-repartidor .kph-team{border-radius:16px}
+body.kp-role-repartidor .kph-att{animation:kpRepEntra .5s ease both}
+body.kp-role-repartidor .kph-ok{animation:kpRepEntra .5s .08s ease both}
+body.kp-role-repartidor .kph-team{animation:kpRepEntra .5s .16s ease both}
+@keyframes kpRepEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+body.kp-role-repartidor .kp-drawer-nav button.active::after{animation:kpRepMove 1.8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){body.kp-role-repartidor #view::before,body.kp-role-repartidor .kph-att,body.kp-role-repartidor .kph-ok,body.kp-role-repartidor .kph-team{animation:none!important}}
+</style>
+<script id="kp-estado-tagger">
+/* Marca los estados de repartidor (Activo / No activo) en cualquier pantalla. Liviano: se corre al cambiar el DOM, con pausa corta. */
+(function(){
+  var ON=/^(Activo|Activa|Activo ✓|Activo —.*)$/, OFF=/^(No activo|No activa|Desactivado|Desactivada|Inactivo|No activo —.*)$/;
+  function tag(){
+    var zonas=document.querySelectorAll('#view,#kpMenuDrawer,.kp-drawer,#kpMapPanel,[id*="ubic"],[id*="Ubic"]');
+    zonas.forEach(function(z){
+      z.querySelectorAll('span,b,strong,small,div').forEach(function(el){
+        if(el.children.length||el.classList.contains('kpSt'))return;
+        var t=(el.textContent||'').trim();
+        if(ON.test(t))el.classList.add('kpSt','kpSt-on');
+        else if(OFF.test(t))el.classList.add('kpSt','kpSt-off');
+      });
+    });
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{tag();}catch(e){}},150);})
+    .observe(document.body,{subtree:true,childList:true,characterData:true});
+  setTimeout(function(){try{tag();}catch(e){}},400);
+})();
+</script>
+<style id="kp-botones-turno">
+/* Botón de turno: verde cuando está activo, rojo cuando está desactivado. Tarjeta de turno y menú del repartidor. */
+.driver-shift-btn.end,.driver-shift-btn.on{background:linear-gradient(135deg,#31c46b,#1fa055)!important;border-color:transparent!important;color:#04150b!important;box-shadow:0 8px 20px -10px rgba(49,196,107,.8)!important}
+.driver-shift-btn:not(.end):not(.on){background:linear-gradient(135deg,#ff5470,#d93a57)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 8px 20px -10px rgba(255,84,112,.8)!important}
+.kph-att.on{border-color:rgba(49,196,107,.55)!important;background:linear-gradient(135deg,rgba(49,196,107,.18),rgba(49,196,107,.04))!important}
+.kph-att.off{border-color:rgba(255,84,112,.5)!important;background:linear-gradient(135deg,rgba(255,84,112,.16),rgba(255,84,112,.04))!important}
+.driver-menu-status.on{color:#6fe39a!important}
+.driver-menu-status.off{color:#ff7a8f!important}
+</style>
+<style id="kp-admin-repartidores-colores">
+/* Lista de repartidores (administrador): botón verde si está activo, rojo si está desactivado. Texto de estado igual. */
+.kp-driver-admin-row .btn.red{background:linear-gradient(135deg,#31c46b,#1fa055)!important;border-color:transparent!important;color:#04150b!important}
+.kp-driver-admin-row .btn.green{background:linear-gradient(135deg,#ff5470,#d93a57)!important;border-color:transparent!important;color:#fff!important}
+.kp-driver-admin-row small{font-weight:700}
+.kp-driver-admin-row small:not(:empty){color:#9aa7bd}
+</style>
+<script id="kp-estado-tagger-2">
+/* Marca también "● Activo" y "● No activo" (con punto) en la lista del administrador y en el mapa. */
+(function(){
+  var ON=/^(●\s*)?(Activo|Activa)(\s*✓)?$/, OFF=/^(●\s*)?(No activo|No activa|Desactivado|Desactivada|Inactivo)$/;
+  function tag(){
+    document.querySelectorAll('.kp-driver-admin-row small,#kpAdminDrivers small,#view small,#view span,#view b').forEach(function(el){
+      if(el.children.length||el.classList.contains('kpSt'))return;
+      var t=(el.textContent||'').trim();
+      if(ON.test(t))el.classList.add('kpSt','kpSt-on');
+      else if(OFF.test(t))el.classList.add('kpSt','kpSt-off');
+    });
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{tag();}catch(e){}},150);})
+    .observe(document.body,{subtree:true,childList:true,characterData:true});
+  setTimeout(function(){try{tag();}catch(e){}},400);
+})();
+</script>
+<style id="kp-rep-ruta-css">
+.rr{padding:4px 0 100px;color:#eef2ff}
+.rr-kick{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b79cf5;font-weight:800}
+.rr-h{font-size:24px;font-weight:800;letter-spacing:-.4px;margin:4px 0 12px}
+.rr-turno{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:16px;border:1px solid #2d3850;background:#111827}
+.rr-turno.on{border-color:rgba(49,196,107,.55);background:linear-gradient(135deg,rgba(49,196,107,.18),rgba(49,196,107,.04))}
+.rr-turno.off{border-color:rgba(255,84,112,.5);background:linear-gradient(135deg,rgba(255,84,112,.16),rgba(255,84,112,.04))}
+.rr-turno b{font-size:15px}.rr-turno small{display:block;color:#9aa7bd;font-size:12px;margin-top:2px}
+.rr-sw{padding:9px 16px;border-radius:12px;border:0;font-weight:800;color:#fff;cursor:pointer}
+.rr-sw.on{background:linear-gradient(135deg,#ff5470,#d93a57)}
+.rr-sw.off{background:linear-gradient(135deg,#31c46b,#1fa055);color:#04150b}
+.rr-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.rr-st{padding:11px 10px;border-radius:14px;background:#111827;border:1px solid #2d3850;text-align:center}
+.rr-st small{display:block;color:#9aa7bd;font-size:11px}.rr-st b{font-size:20px;font-weight:800}
+.rr-next{position:relative;overflow:hidden;border-radius:20px;padding:16px;background:linear-gradient(160deg,#1b1436,#0f1729 60%);border:1px solid #3b2a66;box-shadow:0 18px 40px -22px rgba(124,58,237,.7);margin-bottom:14px}
+.rr-next::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#7c3aed,#a78bfa,#31c46b,#7c3aed);background-size:200% 100%;animation:rrRuta 2.4s linear infinite}
+.rr-next::after{content:"🛵";position:absolute;right:14px;top:12px;font-size:26px;animation:rrMoto 2.2s ease-in-out infinite}
+@keyframes rrRuta{to{background-position:200% 0}}
+@keyframes rrMoto{0%,100%{transform:translateX(0)}50%{transform:translateX(-8px)}}
+.rr-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#d8c8ff;background:rgba(124,58,237,.2);border:1px solid rgba(124,58,237,.5);padding:3px 9px;border-radius:999px}
+.rr-nm{font-size:19px;font-weight:800;margin:10px 0 4px;padding-right:44px}
+.rr-pl{font-size:13px;color:#9aa7bd}
+.rr-amt{font-size:22px;font-weight:800;color:#f7b928;margin:10px 0 4px}
+.rr-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.rr-b{height:42px;border-radius:12px;border:1px solid #2d3850;background:#0b1220;color:#eef2ff;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.rr-b.wa{background:rgba(49,196,107,.14);border-color:rgba(49,196,107,.5);color:#6fe39a}
+.rr-b.pri{background:linear-gradient(135deg,#7c3aed,#6d28d9);border:0;color:#fff}
+.rr-b.bad{color:#ff7a8f;border-color:rgba(255,84,112,.45);background:rgba(255,84,112,.08)}
+.rr-sec{margin:16px 0 8px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8b97ad;font-weight:800}
+.rr-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px;border-radius:14px;background:#111827;border:1px solid #2d3850;margin-bottom:8px;animation:rrEntra .45s ease both}
+@keyframes rrEntra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rr-row .n{font-weight:700;font-size:14px}.rr-row .s{font-size:12px;color:#9aa7bd;margin-top:2px}
+.rr-row .m{font-weight:800;color:#f7b928;font-size:13px;white-space:nowrap}
+.rr-empty{padding:22px;border-radius:16px;border:1px dashed #2d3850;text-align:center;color:#9aa7bd}
+.rr-salir{margin-top:18px;width:100%;height:42px;border-radius:12px;border:1px solid #2d3850;background:transparent;color:#9aa7bd;font-weight:700}
+@media (prefers-reduced-motion:reduce){.rr-next::before,.rr-next::after,.rr-row{animation:none!important}}
+</style>
+<script id="kp-rep-ruta">
+/* Inicio del repartidor: diseño tipo ruta (próxima entrega arriba, resto abajo). Usa las mismas acciones y reglas. */
+(function(){
+  function e6(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function mon(n){return 'L '+Number(n||0).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function resta(o){var t=Number(o.totalPedido||0)||0;return Math.max(0,t-Number(o.cobrado||0));}
+  function acciones(o){
+    var id=e6(String(o.id));var tel=String(o.numero||'').replace(/\D/g,'');
+    return '<div class="rr-acts">'
+      +(tel?'<a class="rr-b" href="tel:'+e6(tel)+'">📞 Llamar</a><a class="rr-b wa phonePill wa" href="https://wa.me/'+e6(tel.length===8?'504'+tel:tel)+'">💬 WhatsApp</a>':'')
+      +'<button class="rr-b pri" onclick="kpCobroParcial(\''+id+'\')">💵 Cobrar</button>'
+      +'<button class="rr-b" onclick="kpCambiarPago(\''+id+'\')">💳 Cambiar pago</button>'
+      +'<button class="rr-b" onclick="kpVerUbicacion(\''+id+'\')">📍 Mapa del cliente</button>'
+      +'<button class="rr-b" onclick="kpCobroExtra(\''+id+'\')">➕ Cobro extra</button>'
+      +'<button class="rr-b bad" onclick="kpReportar(\''+id+'\')">⚠ Reportar</button>'
+      +'</div>';
+  }
+  window.kpRrFocus=function(id){window.__rrFoco=String(id);try{if(typeof render==='function')render();}catch(e){}window.scrollTo({top:0,behavior:'smooth'});};
+  window.homeRep=function(u){
+    var all=(window.ORDERS||[]).filter(validas),hoy=todayS();
+    var mias=all.filter(function(o){return o.enviadoRepartidor&&(typeof kpOrderBelongsToCurrentDriver!=='function'||kpOrderBelongsToCurrentDriver(o));});
+    var pend=mias.filter(function(o){return o.entregado!==true&&!devol(o)&&!(typeof kpEsCancelada==='function'&&kpEsCancelada(o));});
+    pend.sort(function(a,b){var fa=String(a.fecha||''),fb=String(b.fecha||'');return fa<fb?-1:fa>fb?1:0;});
+    var hechas=mias.filter(function(o){return o.entregado===true&&(o.entregadoFecha||o.fecha)===hoy;}).length;
+    var on=false;try{on=!!(typeof kpDriverIsWorkingToday==='function'&&kpDriverIsWorkingToday(u));}catch(e){}
+    var turno='<div class="rr-turno '+(on?'on':'off')+'"><div><b>'+(on?'Activo ✓':'Desactivado')+'</b><small>'+(on?'Recibiendo órdenes hoy':'Actívate para recibir órdenes')+'</small></div>'
+      +'<button class="rr-sw '+(on?'on':'off')+'" onclick="'+(on?'kpDriverEndShift()':'kpDriverStartShift()')+';setTimeout(function(){render()},900)">'+(on?'Desactivar':'Activar')+'</button></div>';
+    var stats='<div class="rr-stats"><div class="rr-st"><small>Por entregar</small><b>'+pend.length+'</b></div><div class="rr-st"><small>Entregadas hoy</small><b>'+hechas+'</b></div><div class="rr-st"><small>Por cobrar</small><b style="color:#f7b928">'+mon(pend.reduce(function(t,o){return t+resta(o);},0))+'</b></div></div>';
+    var foco=window.__rrFoco;var prox=pend.find(function(o){return String(o.id)===String(foco);})||pend[0];
+    var otras=pend.filter(function(o){return o!==prox;});
+    var proxHtml=prox?('<div class="rr-next"><span class="rr-tag">Próxima entrega</span>'
+        +'<div class="rr-nm">#'+e6(String(prox.numero_orden||prox.id))+' · '+e6(prox.cliente||'')+'</div>'
+        +'<div class="rr-pl">'+e6(String(prox.direccion||'').slice(0,120))+'</div>'
+        +'<div class="rr-amt">'+(resta(prox)>0?'Cobrar '+mon(resta(prox)):'Pagado ✓')+'</div>'
+        +acciones(prox)+'</div>')
+      :'<div class="rr-empty">No tienes entregas pendientes</div>';
+    var resto=otras.map(function(o){
+      return '<div class="rr-row" style="cursor:pointer" onclick="kpRrFocus(\''+e6(String(o.id))+'\')"><div style="min-width:0"><div class="n">#'+e6(String(o.numero_orden||o.id))+' · '+e6(o.cliente||'')+'</div><div class="s">'+e6(String(o.direccion||'').slice(0,60))+'</div></div><div class="m">'+(resta(o)>0?mon(resta(o)):'Pagado')+'</div></div>';
+    }).join('');
+    return '<div class="rr">'
+      +'<div class="rr-kick">Repartidor · Sucursal 1</div><h1 class="rr-h">Hola, '+e6(u.nombre||'')+'</h1>'
+      +turno+stats+proxHtml
+      +(resto?'<div class="rr-sec">Toca una orden para entregarla primero</div>'+resto:'')
+      +'<button class="rr-salir" onclick="kpSalirApp()">Salir de la aplicación</button>'
+      +'</div>';
+  };
+})();
+</script>
 </body>
 </html>
