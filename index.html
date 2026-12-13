@@ -29731,11 +29731,11 @@ window.kpPendientesQuincena=function(c){
 })();
 </script>
 <script id="kp-grok-captura">
-/* Formulario de orden: "Leer captura (Grok)". Lee una captura del chat y llena nombre, teléfono, dirección, entrega y pago (incluye pago dividido). */
+/* Formulario de orden: "Leer captura (Grok)". Acepta hasta 2 capturas y llena nombre, teléfono, dirección, entrega y pago (incluye pago dividido). */
 (function(){
   var MODELO_DEF='grok-2-vision-1212';
-  var PROMPT='Lee la captura de un chat de WhatsApp con datos de envío de un cliente. Devuelve SOLO un JSON válido, sin texto extra, con estas claves: {"cliente":"","numero":"8 dígitos sin guiones","direccion":"","entrega":"tegucigalpa|nacional|roatan|programada|sin dato","pago":"efectivo|transferencia|pos|link de pago|contra entrega|mitad|sin dato","monto1":"","metodo1":"","monto2":"","metodo2":""}. Si la captura dice pago dividido o dos métodos de pago, usa pago "mitad" y llena monto1/metodo1/monto2/metodo2. Si un dato no aparece, déjalo vacío. No inventes datos.';
-  function toastX(m){if(typeof toast==='function')toast(m);else alert(m);}
+  var PROMPT='Lee las capturas de un chat de WhatsApp con datos de envío de un cliente (pueden ser una o dos imágenes de la misma conversación). Devuelve SOLO un JSON válido, sin texto extra, con estas claves: {"cliente":"","numero":"8 dígitos sin guiones","direccion":"","entrega":"tegucigalpa|nacional|roatan|programada|sin dato","pago":"efectivo|transferencia|pos|link de pago|contra entrega|mitad|sin dato","monto1":"","metodo1":"","monto2":"","metodo2":""}. Si la conversación dice pago dividido o dos métodos de pago, usa pago "mitad" y llena monto1/metodo1/monto2/metodo2. Si un dato no aparece, déjalo vacío. No inventes datos.';
+  function avisar(m){if(typeof toast==='function')toast(m);else alert(m);}
   function refG(){return db.collection('config').doc('grok');}
   async function getKey(){
     var k='';try{k=localStorage.getItem('kp_grok_key')||'';}catch(e){}
@@ -29744,10 +29744,14 @@ window.kpPendientesQuincena=function(c){
       if(k){try{localStorage.setItem('kp_grok_key',k);}catch(e){}try{await refG().set({key:k,por:(CURRENT_USER&&(CURRENT_USER.nombre||CURRENT_USER.usuario))||'',cuando:new Date().toISOString()},{merge:true});}catch(e){}}}
     return k;
   }
-  function leerArchivo(){
+  function elegirCapturas(){
     return new Promise(function(res,rej){
-      var inp=document.createElement('input');inp.type='file';inp.accept='image/*';
-      inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return rej(new Error('cancelado'));var r=new FileReader();r.onload=function(){res(r.result);};r.onerror=function(){rej(new Error('no se pudo leer la imagen'));};r.readAsDataURL(f);};
+      var inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;
+      inp.onchange=function(){
+        var fs=Array.prototype.slice.call(inp.files||[],0,2);
+        if(!fs.length)return rej(new Error('cancelado'));
+        Promise.all(fs.map(function(f){return new Promise(function(r2,j2){var rd=new FileReader();rd.onload=function(){r2(rd.result);};rd.onerror=function(){j2(new Error('no se pudo leer'));};rd.readAsDataURL(f);});})).then(res,rej);
+      };
       inp.click();
     });
   }
@@ -29787,30 +29791,33 @@ window.kpPendientesQuincena=function(c){
     var key=await getKey();if(!key)return;
     var model='';try{model=localStorage.getItem('kp_grok_model')||'';}catch(e){}
     model=model||MODELO_DEF;
-    var dataUrl;
-    try{dataUrl=await leerArchivo();}catch(e){return;}
-    toastX('Leyendo la captura con Grok…');
+    var imgs;
+    try{imgs=await elegirCapturas();}catch(e){return;}
+    avisar('Leyendo '+imgs.length+' captura(s) con Grok…');
+    var contenido=imgs.map(function(u){return {type:'image_url',image_url:{url:u,detail:'high'}};});
+    contenido.push({type:'text',text:PROMPT});
     try{
       var r=await fetch('https://api.x.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-        body:JSON.stringify({model:model,temperature:0,messages:[{role:'user',content:[{type:'image_url',image_url:{url:dataUrl,detail:'high'}},{type:'text',text:PROMPT}]}]})});
-      if(!r.ok){toastX('Grok respondió con error '+r.status+'. Revisa la clave o el modelo.');return;}
+        body:JSON.stringify({model:model,temperature:0,messages:[{role:'user',content:contenido}]})});
+      if(!r.ok){avisar('Grok respondió con error '+r.status+'. Revisa la clave o el modelo.');return;}
       var data=await r.json();
       var cont=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
       var m=cont.match(/\{[\s\S]*\}/);var j=JSON.parse(m?m[0]:cont);
       llenar(j);
-      toastX('Datos leídos con Grok. Revísalos antes de guardar.');
-    }catch(e){toastX('No se pudo leer la captura: '+(e&&e.message?e.message:'error'));}
+      avisar('Datos leídos con Grok. Revísalos antes de guardar.');
+    }catch(e){avisar('No se pudo leer la captura: '+(e&&e.message?e.message:'error'));}
   }
   function poner(){
-    var ref=document.querySelector('button[onclick="extraerDatos()"]');
-    if(!ref||document.getElementById('kpGrokBtn'))return;
-    var b=document.createElement('button');b.id='kpGrokBtn';b.type='button';b.className=ref.className;
-    b.textContent='📷 Leer captura (Grok)';b.style.marginLeft='6px';
+    if(document.getElementById('kpGrokBtn'))return;
+    var pegado=document.getElementById('f_pegado');
+    if(!pegado)return;
+    var b=document.createElement('button');b.id='kpGrokBtn';b.type='button';
+    b.textContent='📷 Leer captura (Grok, hasta 2 fotos)';
+    b.style.cssText='display:block;margin:10px 0 0;padding:12px 16px;border-radius:14px;border:1px solid #7c3aed;background:rgba(124,58,237,.16);color:#eef2ff;font:600 14px system-ui,-apple-system,Roboto,sans-serif;width:100%;max-width:100%;cursor:pointer';
     b.onclick=leerConGrok;
-    ref.insertAdjacentElement('afterend',b);
+    pegado.insertAdjacentElement('afterend',b);
   }
-  var t=null;
-  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{poner();}catch(e){}},200);}).observe(document.body,{childList:true,subtree:true});
+  setInterval(function(){try{poner();}catch(e){}},700);
 })();
 </script>
 </body>
