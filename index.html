@@ -29789,23 +29789,30 @@ window.kpPendientesQuincena=function(c){
   }
   async function leerConGrok(){
     var key=await getKey();if(!key)return;
-    var model='';try{model=localStorage.getItem('kp_grok_model')||'';}catch(e){}
-    model=model||MODELO_DEF;
+    var modelos=[];try{var mm=localStorage.getItem('kp_grok_model');if(mm)modelos.push(mm);}catch(e){}
+    ['grok-2-vision-1212','grok-2-vision','grok-vision-beta'].forEach(function(x){if(modelos.indexOf(x)<0)modelos.push(x);});
     var imgs;
     try{imgs=await elegirCapturas();}catch(e){return;}
     avisar('Leyendo '+imgs.length+' captura(s) con Grok…');
     var contenido=imgs.map(function(u){return {type:'image_url',image_url:{url:u,detail:'high'}};});
     contenido.push({type:'text',text:PROMPT});
+    var ultimoError='';var data=null;
+    for(var i=0;i<modelos.length&&!data;i++){
+      try{
+        var r=await fetch('https://api.x.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+          body:JSON.stringify({model:modelos[i],temperature:0,messages:[{role:'user',content:contenido}]})});
+        var txt=await r.text();
+        if(r.ok){data=JSON.parse(txt);break;}
+        ultimoError='Modelo '+modelos[i]+' → '+r.status+': '+txt.slice(0,160);
+      }catch(e){ultimoError=e&&e.message?e.message:'error de red';}
+    }
+    if(!data){avisar('Grok no pudo leer la captura. '+ultimoError);return;}
     try{
-      var r=await fetch('https://api.x.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-        body:JSON.stringify({model:model,temperature:0,messages:[{role:'user',content:contenido}]})});
-      if(!r.ok){avisar('Grok respondió con error '+r.status+'. Revisa la clave o el modelo.');return;}
-      var data=await r.json();
       var cont=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
       var m=cont.match(/\{[\s\S]*\}/);var j=JSON.parse(m?m[0]:cont);
       llenar(j);
       avisar('Datos leídos con Grok. Revísalos antes de guardar.');
-    }catch(e){avisar('No se pudo leer la captura: '+(e&&e.message?e.message:'error'));}
+    }catch(e){avisar('No se pudo interpretar la respuesta: '+(e&&e.message?e.message:'error'));}
   }
   function poner(){
     if(document.getElementById('kpGrokBtn'))return;
