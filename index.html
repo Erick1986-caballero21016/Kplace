@@ -30189,7 +30189,15 @@ body.kp-role-repartidor .rr-st:nth-child(3){animation-delay:.12s}
       if(!docs.length){
         docs=sn.docs.filter(function(d){return Math.abs(Number(d.data().pago||0)-pago)<0.01;});
       }
-      if(!docs.length){alert('No encontré esa liquidación. Periodo que busqué: "'+periodo+'", pago: '+pagoTxt+', órdenes: '+ordenesN+'.');return;}
+      if(!docs.length){
+        var porPeriodo=sn.docs.filter(function(d){var x=norm(d.data().periodo);return buscado&&(x.indexOf(buscado.slice(0,10))>=0||buscado.indexOf(x.slice(0,10))>=0);});
+        if(porPeriodo.length===1)docs=porPeriodo;
+      }
+      if(!docs.length){
+        var ej=sn.docs.slice(0,2).map(function(d){var x=d.data();return '['+String(x.periodo)+' | pago='+String(x.pago)+' | ordenes='+((x.ordenIds||[]).length)+']';}).join(' ');
+        alert('No encontré esa liquidación. Leí '+sn.size+' liquidaciones. Busqué: "'+periodo+'", pago '+pagoTxt+', órdenes '+ordenesN+'. Ejemplo en la base: '+ej);
+        return;
+      }
       docs.sort(function(a,b){return String(b.data().creado||'')<String(a.data().creado||'')?-1:1;});
       await docs[0].ref.delete();
       alert('Liquidación deshecha. Las órdenes vuelven a quedar pendientes.');
