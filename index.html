@@ -30117,5 +30117,101 @@ body.kp-role-repartidor .rr-st:nth-child(3){animation-delay:.12s}
 <style id="kp-gps-suave">
 #kpGpsBox{transition:opacity .25s ease}
 </style>
+<script id="kp-repartidor-unificado">
+/* 1) El repartidor ve el diseño nuevo en "Mis órdenes" (con la tarjeta de ubicación).
+   2) Quita del menú lateral el bloque de activar y desactivar.
+   3) Turno apagado/encendido se refleja también en el mapa (ubicación) de los demás roles.
+   4) Las animaciones del repartidor se activan en su cuenta. */
+(function(){
+  function esRep(){return !!(window.CURRENT_USER&&CURRENT_USER.esRepartidor);}
+  function clase(){if(esRep())document.body.classList.add('kp-role-repartidor');}
+  var baseDriver=KP.renderDriver;
+  KP.renderDriver=function(){
+    if(esRep()&&typeof window.homeRep==='function'){
+      clase();
+      var v=document.getElementById('view');
+      if(v){
+        v.innerHTML=window.homeRep(CURRENT_USER)+'<div id="kpGpsBox" style="margin:12px 0 0;padding:14px;border-radius:14px;background:#111827;border:1px solid #2d3850"></div>';
+        try{if(KP.refreshGPSUI)KP.refreshGPSUI();}catch(e){}
+      }
+      return;
+    }
+    return baseDriver.apply(this,arguments);
+  };
+  var baseWrite=window.kpAttWrite;
+  window.kpAttWrite=async function(on,v,by){
+    var r=await baseWrite.apply(this,arguments);
+    try{
+      if(v&&v.esRepartidor!==false){
+        var id=String(v.usuario||v.nombre||'');
+        if(id)await db.collection('config').doc('gps').collection('drivers').doc(id).set({activo:!!on,sucursalId:(typeof userBranch==='function'?userBranch(v):''),nombre:v.nombre||id,actualizado:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      }
+    }catch(e){}
+    return r;
+  };
+  var ocultar=/^(Activar|Desactivar|Activo — podés recibir órdenes|No activo — no recibirás órdenes|Mi jornada)$|podés recibir órdenes|no recibirás órdenes|Mi jornada/i;
+  function limpiarMenu(){
+    if(!esRep())return;
+    document.querySelectorAll('button,div,span,p,small').forEach(function(el){
+      if(el.closest('#view'))return;
+      if(!el.closest('nav,aside,[class*="drawer"],[id*="drawer"],[class*="side"],[id*="Side"],[id*="side"]'))return;
+      var t=(el.textContent||'').trim();
+      if(t.length<60&&ocultar.test(t)){
+        var caja=el.closest('button,.driver-menu-status,.driver-shift-btn,.kp-drawer-section')||el;
+        caja.style.display='none';
+      }
+    });
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{clase();limpiarMenu();}catch(e){}},200);})
+    .observe(document.body,{subtree:true,childList:true,characterData:true});
+  setTimeout(function(){try{clase();limpiarMenu();}catch(e){}},500);
+})();
+</script>
+<script id="kp-deshacer-liquidacion">
+/* Finanzas → Liquidaciones guardadas: botón "Deshacer" en cada liquidación. La borra de la base y las órdenes vuelven a quedar pendientes. */
+(function(){
+  function num(t){return Number(String(t||'').replace(/[^0-9.\-]/g,''))||0;}
+  async function deshacer(periodo,pagoTxt,ordenesN){
+    if(!confirm('¿Deshacer esta liquidación? Las órdenes volverán a quedar pendientes para liquidar.'))return;
+    try{
+      var sn=await window.db.collection('liquidacionesVendedores').where('periodo','==',periodo).get();
+      var pago=num(pagoTxt);
+      var docs=sn.docs.filter(function(d){var x=d.data();return Math.abs(Number(x.pago||0)-pago)<0.01&&(Array.isArray(x.ordenIds)?x.ordenIds.length:0)===ordenesN;});
+      if(!docs.length){alert('No encontré esa liquidación en la base.');return;}
+      docs.sort(function(a,b){return String(b.data().creado||'')<String(a.data().creado||'')?-1:1;});
+      await docs[0].ref.delete();
+      alert('Liquidación deshecha. Las órdenes vuelven a quedar pendientes.');
+      location.reload();
+    }catch(e){alert('No se pudo deshacer: '+(e&&e.message?e.message:'error'));}
+  }
+  function poner(){
+    document.querySelectorAll('div').forEach(function(panel){
+      if(panel.dataset.kpdOk)return;
+      var head=panel.querySelector(':scope > .ph');
+      if(!head||!/Liquidaciones guardadas/.test(head.textContent||''))return;
+      panel.dataset.kpdOk='1';
+      panel.querySelectorAll(':scope > .adj').forEach(function(item){
+        if(item.dataset.kpd)return;
+        item.dataset.kpd='1';
+        var spans=item.querySelectorAll(':scope > div > span');
+        var periodo=(spans[0]&&spans[0].textContent||'').trim();
+        var pagoTxt=(spans[1]&&spans[1].textContent||'').trim();
+        var sub=item.querySelector(':scope > .t2');
+        var n=parseInt((sub&&sub.textContent||'').match(/(\d+)\s*órdenes/)?.[1]||'0',10);
+        var b=document.createElement('button');
+        b.type='button';b.textContent='↩ Deshacer esta liquidación';
+        b.style.cssText='margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,84,112,.5);background:rgba(255,84,112,.1);color:#ff7a8f;font-weight:700;cursor:pointer';
+        b.onclick=function(){deshacer(periodo,pagoTxt,n);};
+        item.appendChild(b);
+      });
+    });
+  }
+  var t=null;
+  new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;try{poner();}catch(e){}},250);})
+    .observe(document.body,{subtree:true,childList:true});
+  setTimeout(function(){try{poner();}catch(e){}},600);
+})();
+</script>
 </body>
 </html>
