@@ -5657,6 +5657,7 @@ function productRowHtml(p, idx){
         ${usaColor?`<div><label>Color</label><input value="${p.colorEn||''}" oninput="updateProduct(${idx},'colorEn',this.value)"></div>`:''}
       </div>` : ''}
       <div class="small" style="margin-top:4px;">Este producto no se pudo cruzar con el inventario, así que no descuenta stock automáticamente. Si sí está en inventario, cámbialo arriba en Producto/Modelo.</div>
+      <div style="margin-top:8px;"><label>Cantidad</label><input type="number" min="1" step="1" inputmode="numeric" value="${Math.max(1,parseInt(p.cantidad,10)||1)}" oninput="updateProduct(${idx},'cantidad',Math.max(1,parseInt(this.value,10)||1))" placeholder="1"></div>
       <div style="margin-top:8px;"><label>Precio (${(typeof kpMoneda==='function')?kpMoneda():'L.'})</label><input type="number" min="0" step="0.01" inputmode="decimal" id="priceInput_${idx}" placeholder="Precio" value="${p.precio!=null&&p.precio!==''&&Number(p.precio)>0?p.precio:''}" oninput="updateProductPrice(${idx},this.value)"></div>
     ` : `
     ${(usaTalla||usaColor) ? `<div class="grid2" style="margin-top:8px;">
@@ -5681,7 +5682,8 @@ function productRowHtml(p, idx){
       </div>`}
     <div class="small stockField" id="stockField_${idx}" style="margin-top:4px; font-weight:700;">${itSel ? `Stock disponible: ${itSel.cantidad}` : 'Stock disponible: —'}</div>
     ${loteHtml}
-    <div style="margin-top:8px;"><label>Precio (${(typeof kpMoneda==='function')?kpMoneda():'L.'})</label><input type="number" min="0" step="0.01" inputmode="decimal" id="priceInput_${idx}" placeholder="Precio" value="${p.precio!=null&&p.precio!==''&&Number(p.precio)>0?p.precio:''}" oninput="updateProductPrice(${idx},this.value)"></div>`}
+    <div style="margin-top:8px;"><label>Cantidad</label><input type="number" min="1" step="1" inputmode="numeric" value="${Math.max(1,parseInt(p.cantidad,10)||1)}" oninput="updateProduct(${idx},'cantidad',Math.max(1,parseInt(this.value,10)||1))" placeholder="1"></div>
+      <div style="margin-top:8px;"><label>Precio (${(typeof kpMoneda==='function')?kpMoneda():'L.'})</label><input type="number" min="0" step="0.01" inputmode="decimal" id="priceInput_${idx}" placeholder="Precio" value="${p.precio!=null&&p.precio!==''&&Number(p.precio)>0?p.precio:''}" oninput="updateProductPrice(${idx},this.value)"></div>`}
   </div>`;
 }
 let draftComprobantes = [];
@@ -13041,7 +13043,7 @@ loadBranches().then(()=>KP.Campos.cargar().then(()=>KP.ensureUserScope().then(()
       L.push('');L.push('------------------------');L.push('');L.push('*Productos*');
       prods.forEach(function(p,i){
         var cat=p.categoria==='__custom__'?(p.categoriaManual||'Personalizado'):(p.categoria||'');
-        var partes=[cat,(p.modelo&&p.modelo!==p.categoria)?p.modelo:'',p.tamano?'Talla '+p.tamano:'',(p.colorEs||p.colorEn)?'Color '+((p.colorEn&&p.colorEs&&p.colorEn!==p.colorEs)?p.colorEn+' ('+p.colorEs+')':(p.colorEn||p.colorEs)):'',p.cantidad>1?'x'+p.cantidad:''].filter(Boolean);
+        var partes=[cat,(p.modelo&&p.modelo!==p.categoria)?p.modelo:'',p.tamano?'Talla '+p.tamano:'',(p.colorEs||p.colorEn)?'Color '+((p.colorEn&&p.colorEs&&p.colorEn!==p.colorEs)?p.colorEn+' ('+p.colorEs+')':(p.colorEn||p.colorEs)):'',p.cantidad>1?'Cantidad: '+p.cantidad:''].filter(Boolean);
         L.push((i+1)+'. '+partes.join(' · '));
         if(o.__links&&o.__links[i])L.push('   📷 '+o.__links[i]);
         if(i<prods.length-1)L.push('');
@@ -13215,7 +13217,7 @@ loadBranches().then(()=>KP.Campos.cargar().then(()=>KP.ensureUserScope().then(()
       L.push('');L.push('------------------------');L.push('');L.push('*Productos*');
       prods.forEach(function(p,i){
         var cat=p.categoria==='__custom__'?(p.categoriaManual||'Personalizado'):(p.categoria||'');
-        var partes=[cat,(p.modelo&&p.modelo!==p.categoria)?p.modelo:'',p.tamano?'Talla '+p.tamano:'',(p.colorEs||p.colorEn)?'Color '+((p.colorEn&&p.colorEs&&p.colorEn!==p.colorEs)?p.colorEn+' ('+p.colorEs+')':(p.colorEn||p.colorEs)):'',p.cantidad>1?'x'+p.cantidad:''].filter(Boolean);
+        var partes=[cat,(p.modelo&&p.modelo!==p.categoria)?p.modelo:'',p.tamano?'Talla '+p.tamano:'',(p.colorEs||p.colorEn)?'Color '+((p.colorEn&&p.colorEs&&p.colorEn!==p.colorEs)?p.colorEn+' ('+p.colorEs+')':(p.colorEn||p.colorEs)):'',p.cantidad>1?'Cantidad: '+p.cantidad:''].filter(Boolean);
         L.push((i+1)+'. '+partes.join(' · '));
         if(o.__links&&o.__links[i])L.push('   📷 '+o.__links[i]);
         if(i<prods.length-1)L.push('');
